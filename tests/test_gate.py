@@ -1,3 +1,4 @@
+import math
 import random
 
 import pytest
@@ -75,7 +76,7 @@ def test_checking_only_the_last_link_misses_a_revoked_parent():
 
 
 def test_a_known_revocation_is_never_forgotten_during_an_outage():
-    status, gate = setup(Freshness(max_age=0, fail_open=True), outages={CUSTOMER.public: [(10, 20)]})
+    status, gate = setup(Freshness(max_age=0, outage_spend=math.inf), outages={CUSTOMER.public: [(10, 20)]})
     status.revoke(ROOT.digest(), CUSTOMER.public, at=5)
     assert code(gate, 6) == "revoked"
     assert code(gate, 12) == "revoked"
@@ -141,3 +142,12 @@ def test_a_replayed_old_status_does_not_reset_the_lease():
     pay(gate, 1, 20_00), pay(gate, 4, 20_00), pay(gate, 6, 20_00)
     status.tamper = lambda snapshot: old[snapshot.issuer]
     assert code(gate, 7, 20_00) == "status_too_old"
+
+
+def test_outage_lease_pays_a_little_and_then_stops():
+    status, gate = setup(Freshness(max_age=0, outage_spend=25_00), outages={CUSTOMER.public: [(2, 100)]})
+    status.revoke(ROOT.digest(), CUSTOMER.public, at=2)
+    pay(gate, 1, 90_00)  # verified, so it does not use the lease
+    pay(gate, 2), pay(gate, 3)
+    assert code(gate, 4) == "status_unavailable"
+    assert code(gate, 100) == "revoked"

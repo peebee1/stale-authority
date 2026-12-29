@@ -20,7 +20,8 @@ class Freshness:
     max_count: int | None = None  # payments admitted since then, this one included
     max_spend: int | None = None  # minor units admitted since then, this one included: the dollar lease
     leaf_only: bool = False  # ask about the last grant and ignore the ones above it
-    fail_open: bool = False  # pay anyway when no fresh status can be had
+    outage_spend: float = 0  # minor units admitted since the last status when no fresh one can be had:
+    # 0 refuses, math.inf always pays, anything between is a lease that only outages can draw on
 
 
 @dataclass
@@ -105,11 +106,12 @@ class Gate:
         try:
             fresh = self.status.fetch(grant.signer, now)
         except StatusUnavailable:
-            if self.freshness.fail_open:
-                return
-            raise Refused("status_unavailable", grant.id) from None
-        held = self.snapshots.get(grant.signer)
-        if held is None or fresh.issued_at > held.issued_at:  # a replayed old list must not win
-            self.snapshots[grant.signer] = fresh
-        if self._stale(grant.signer, digest, amount, now) and not self.freshness.fail_open:
-            raise Refused("status_too_old", grant.id)
+            fresh, problem = None, "status_unavailable"
+        else:
+            held, problem = self.snapshots.get(grant.signer), "status_too_old"
+            if held is None or fresh.issued_at > held.issued_at:  # a replayed old list must not win
+                self.snapshots[grant.signer] = fresh
+        if fresh is not None and not self._stale(grant.signer, digest, amount, now):
+            return
+        if self.unverified[digest].total + amount > self.freshness.outage_spend:
+            raise Refused(problem, grant.id)
