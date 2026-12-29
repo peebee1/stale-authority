@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stale-authority: what still gets paid after you revoke an agent</title>
+<meta name="description" content="A demo of stale-authority. Revoke an AI agent and see which of its orders still get paid, shipped or stopped.">
+<!-- Written by `stale-authority ui` from authority/assets/demo.html. Edit that file. Typeface: Geist, SIL Open Font License. -->
+<style>
+@font-face { font-family: Geist; src: url(data:font/woff2;base64,%FONT%) format("woff2"); font-weight: 400 700; }
+:root {
+  --ground: #f2f4f7; --surface: #fff; --raised: #e6e9ee; --border: #dfe3e9; --rule: #edf0f3; --control: #c9ced6;
+  --text: #0a0a0a; --muted: #5b626c; --grey: #8b929c;
+  --wanted: #1d5fbf; --unwanted: #c4242a; --innocent: #b45309;
+  --neg-bg: #ffedea; --neg-ink: #831c1e; --warn-bg: #fdf0dc; --warn-ink: #7c3a06;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 14px/20px Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, p, ol { margin: 0; padding: 0; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--wanted); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.top { display: flex; align-items: center; gap: 24px; height: 48px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.brand svg { width: 20px; height: 20px; flex: none; }
+.top nav { display: flex; gap: 4px; }
+.top a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+.top a:hover, .top a[aria-current] { color: var(--text); }
+.top a[aria-current] { background: var(--raised); }
+.top .code { margin-left: auto; padding-right: 0; text-decoration: underline; text-underline-offset: 3px; }
+main { padding-bottom: 48px; }
+.title { padding: 20px 0 16px; }
+h1 { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; }
+.title p { margin-top: 4px; color: var(--muted); max-width: 90ch; }
+h2 { font-size: 16px; line-height: 22px; font-weight: 600; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
+.pad { padding: 16px 20px; }
+.note { color: var(--muted); }
+
+.steps { display: flex; gap: 20px; list-style: none; overflow-x: auto; padding: 0 20px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.steps button { position: relative; padding: 11px 0; border: 0; background: none; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.steps button:hover, .steps [aria-pressed=true] { color: var(--text); }
+.steps [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--text); }
+.tell { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 20px; min-height: 64px; }
+.tell p { max-width: 88ch; }
+.next { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--text); color: #fff; font-weight: 500; cursor: pointer; }
+.next:hover { background: #333; }
+
+.settings { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.pair table { border-bottom: 1px solid var(--rule); }
+.settings label { color: var(--muted); font-size: 13px; }
+.settings select { display: block; width: 100%; height: 36px; margin-top: 4px; padding: 0 30px 0 10px; border: 1px solid var(--control); border-radius: 6px; text-overflow: ellipsis;
+  appearance: none; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235b626c' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 12px; color: var(--text); font-size: 14px; cursor: pointer; }
+
+.tally { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; }
+.tally > div { padding: 14px 20px; }
+.tally > div + div { border-left: 1px solid var(--border); }
+.tally span { display: block; color: var(--muted); }
+.tally b { display: block; margin-top: 4px; font-size: 20px; line-height: 34px; font-weight: 500; }
+.tally div:first-child b { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.tally .zero { color: var(--muted); font-weight: 400; }
+.is-unwanted { color: var(--unwanted); } .is-innocent { color: var(--innocent); }
+
+.night header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; padding: 14px 20px 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; }
+.legend i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: 3px; background: var(--c); }
+.legend i.dash { height: 0; border-top: 2px dashed var(--grey); background: none; }
+.legend i.ring { width: 11px; height: 11px; border: 1.5px solid var(--text); border-radius: 50%; background: none; vertical-align: -1px; }
+.line { display: grid; grid-template-columns: 62px 152px 76px minmax(0, 1fr) 154px; align-items: center; gap: 0 12px; width: 100%; padding: 0 20px; border: 0; background: none; text-align: left; }
+button.line { height: 29px; cursor: pointer; }
+button.line:hover .what { text-decoration: underline; text-underline-offset: 3px; }
+.line .usd { text-align: right; }
+.line .time, .who { color: var(--muted); }
+.what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { position: relative; align-self: stretch; }
+.track::before { content: ""; position: absolute; left: 25%; top: 0; bottom: 0; width: 1px; background: var(--text); }
+.axis { height: 22px; font-size: 12px; color: var(--muted); }
+.axis .track::before { content: none; }
+.axis .track span { position: absolute; transform: translateX(-50%); }
+.axis .track span:first-child { transform: none; } .axis .track span:last-child { transform: translateX(-100%); }
+.mark { margin: 2px 0; padding: 0 20px; height: 26px; display: flex; align-items: center; background: var(--ground); font-weight: 500; }
+.track i { position: absolute; top: 50%; background: var(--c); }
+.run { height: 2px; margin-top: -1px; }
+.run.dash { height: 0; border-top: 2px dashed var(--grey); background: none; }
+.run.thin { opacity: .45; }
+.dot { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; }
+.dot.hollow { background: var(--surface); border: 1.5px solid var(--grey); }
+.box { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; }
+.stop { width: 2px; height: 13px; margin: -6.5px 0 0 -1px; background: var(--grey); }
+.track .ring { width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid var(--text); border-radius: 50%; background: none; }
+.end { justify-self: start; padding: 1px 8px; border-radius: 99px; font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; background: var(--raised); color: #3a4048; }
+.end.unwanted { background: var(--neg-bg); color: var(--neg-ink); } .end.innocent { background: var(--warn-bg); color: var(--warn-ink); }
+.end.wanted { background: none; color: var(--wanted); padding-left: 0; }
+.why { margin: 2px 20px 10px 94px; color: var(--muted); }
+.why li { list-style: none; } .why b { color: var(--text); font-weight: 500; }
+.foot { padding: 10px 20px 14px; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; }
+th { padding: 10px 12px; text-align: left; font-weight: 400; font-size: 12px; line-height: 16px; color: var(--muted); vertical-align: bottom; border-bottom: 1px solid var(--border); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+tr:last-child td { border-bottom: 0; }
+th:first-child, td:first-child { padding-left: 20px; } th:last-child, td:last-child { padding-right: 20px; }
+th.n, td.n { text-align: right; }
+.scroll { overflow-x: auto; }
+#rules td:first-child { min-width: 150px; }
+.attacks td:not(:first-child), .attacks th:not(:first-child) { width: 128px; }
+.attacks .how { display: block; color: var(--muted); }
+.paid { padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; background: var(--neg-bg); color: var(--neg-ink); }
+.paid.fine { background: none; color: var(--wanted); padding: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair .panel { min-width: 0; }
+.plot { padding: 4px 20px 12px; }
+.plot svg { display: block; width: 100%; overflow: visible; font: 12px Geist, system-ui, sans-serif; }
+.picked td { font-weight: 500; background: var(--ground); }
+
+@media (max-width: 900px) {
+  .wrap { padding: 0 16px; }
+  .settings { grid-template-columns: 1fr 1fr; }
+  .settings label:first-child { grid-column: 1 / -1; }
+  .tally { grid-template-columns: repeat(3, 1fr); }
+  .tally > div { padding: 12px 16px; }
+  .tally > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--border); }
+  .tally > div:nth-child(2) { border-left: 0; }
+  .line { grid-template-columns: 58px minmax(0, 1fr) 44px 128px; gap: 0 10px; padding: 0 16px; }
+  .line .end { justify-self: end; }
+  .line .track { order: 1; grid-column: 1 / -1; height: 20px; align-self: auto; }
+  button.line { height: auto; padding-top: 9px; }
+  .axis { height: 20px; } .axis > :not(.track) { display: none; }
+  .mark, .foot, .steps, .tell { padding-left: 16px; padding-right: 16px; } .night header { padding: 14px 16px 6px; }
+  .why { margin: 6px 16px 10px; }
+  .pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 560px) {
+  .top { gap: 8px; } .top .code { display: none; } .top a { padding: 6px 8px; }
+  .tell { flex-direction: column; align-items: stretch; } .next { height: 44px; }
+  .settings select { height: 44px; }
+  .tally > div { padding: 10px 12px; } .tally > div:first-child { padding: 12px 16px; } .tally span { font-size: 13px; line-height: 17px; }
+  .tally > div:not(:first-child) b { font-size: 17px; line-height: 26px; }
+  .steps button { padding: 14px 0; }
+  .attacks td:not(:first-child), .attacks th:not(:first-child) { width: auto; padding-left: 6px; padding-right: 6px; }
+  .attacks td:last-child, .attacks th:last-child { padding-right: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <span class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10h9" stroke="#0a0a0a" stroke-width="2.5"/><path d="M12 10h7" stroke="#c4242a" stroke-width="2.5" stroke-dasharray="2.5 2"/><path d="M10.5 2v16" stroke="#0a0a0a" stroke-width="2"/></svg>stale-authority</span>
+  <nav aria-label="Views"><a href="#night">One night</a><a href="#attacks">Attacks</a><a href="#results">Results</a></nav>
+  <a class="code" href="https://github.com/peebee1/stale-authority">Code</a>
+</header>
+
+<main id="view-night">
+  <div class="title"><h1>What still gets paid after you revoke an agent</h1><p id="finding" aria-live="polite"></p></div>
+  <section class="panel"><ol class="steps" id="steps"></ol><div class="tell"><p id="tell"></p><button class="next" id="next"></button></div></section>
+  <form class="settings" id="settings" aria-label="Settings"></form>
+  <section class="panel tally" id="tally"></section>
+  <section class="panel night">
+    <header><h2>Every order that night</h2><div class="legend">
+      <span><i style="--c:var(--wanted)"></i>Paid, wanted</span><span><i style="--c:var(--unwanted)"></i>Paid, not wanted</span>
+      <span><i style="--c:var(--innocent)"></i>Honest order or merchant loses</span><span><i class="dash"></i>Stopped</span><span><i class="ring"></i>Gate asked for a fresh status</span></div></header>
+    <div id="orders"></div><p class="foot" id="foot"></p>
+  </section>
+</main>
+
+<main id="view-attacks" hidden>
+  <div class="title"><h1>Fourteen ways to spend money you were not given</h1><p id="attack-finding"></p></div>
+  <section class="panel scroll"><table class="attacks" id="attack-table"></table></section>
+</main>
+
+<main id="view-results" hidden>
+  <div class="title"><h1>Ten synthetic weeks</h1><p id="book"></p></div>
+  <section class="panel"><div class="pad" style="padding-bottom:0"><h2>For the same number of checks, a dollar limit lets less through</h2><p class="note">Paid on orders placed after a revocation, USD, log scale. Lower and further left is better.</p></div><div class="plot" id="frontier"></div></section>
+  <div class="pair">
+    <section class="panel"><div class="pad" style="padding-bottom:4px"><h2>When the merchant asks decides who loses</h2><p class="note">USD 250 lease, no reason given.</p></div><div class="scroll"><table id="moments"></table></div><p class="foot" id="moments-foot"></p></section>
+    <section class="panel"><div class="pad" style="padding-bottom:0"><h2 id="missed-title"></h2><p class="note">USD, against giving no reason at all. Saved orders count in full, so the real limit is lower.</p></div><div class="plot" id="missed"></div></section>
+  </div>
+  <section class="panel"><div class="pad" style="padding-bottom:4px"><h2>Every rule on the same traffic</h2></div><div class="scroll"><table id="rules"></table></div></section>
+</main>
+</div>
+
+<script id="data" type="application/json">%DATA%</script>
+<script>
+const { story, attacks, bench } = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id), { clock } = story;
+const number = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+// Half a dollar rounds to the even one, as in Python, so the page and results.md agree.
+const usd = (minor) => { const v = minor / 100, r = Math.round(v); return number(v % 1 === 0.5 && r % 2 ? r - 1 : r); };
+const two = (n) => String(n).padStart(2, "0");
+const time = (t) => two(Math.floor(t / 3600) % 24) + ":" + two(Math.floor(t / 60) % 60) + (t % 60 ? ":" + two(t % 60) : "");
+const x = (t) => (100 * (t - clock.start)) / (clock.end - clock.start) + "%";
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+
+/* One night */
+const FIELDS = [
+  ["What happens", () => Object.keys(story.settings.says)],
+  ["Halden Foods says", () => story.settings.says[choice[0]]],
+  ["The gate's rule", () => story.settings.rules],
+  ["The merchant asks", () => story.settings.moments],
+  ["The status server", () => ["is up", "is down 02:45 to 08:00"]],
+];
+let choice = [...story.steps[0].choice], step = 0, open = null;
+
+function read(order, [refused, stopped, unpaid, shipped, captured, ...asked]) {
+  const thief = order.who === "thief", unasked = thief || order.at >= clock.revoked;
+  const [kind, label] = refused ? [unasked ? "grey" : "innocent", refused === "revoked" ? "Refused" : "Refused, no status"]
+    : stopped ? [unasked ? "grey" : "innocent", unasked ? "Stopped" : "Stopped, was honest"]
+    : unpaid ? ["innocent", "Merchant not paid"]
+    : thief && shipped < clock.revoked ? ["grey", "Gone before 03:00"]
+    : unasked ? ["unwanted", "Paid, not wanted"] : ["wanted", "Paid"];
+  return { kind, label, refused, stopped, unpaid, shipped, captured, asked };
+}
+
+function why(order, f) {
+  const [atOrder, atShip, atCapture] = f.asked, no = (code) => (code === "revoked" ? "revoked" : "no fresh status to be had");
+  const asks = (n) => (n ? "asked for a fresh status" : "did not need to ask");
+  const out = [[time(order.at), f.refused ? `The gate ${n(atOrder)} and refused: ${no(f.refused)}.` : `The gate ${asks(atOrder)} and authorized it.`]];
+  function n(count) { return count ? "asked" : "already knew"; }
+  if (f.refused) return out;
+  const instant = !order.ship, asksHere = choice[3] === "before shipping";
+  if (f.stopped) out.push([time(order.ship), `Due to ship. The gate ${n(atShip)} and stopped it: ${no(f.stopped)}.`]);
+  else if (instant) out.push([time(f.shipped), "Delivered in the same second. Nothing can bring it back."]);
+  else out.push([time(f.shipped), "Shipped" + (f.shipped > order.ship ? `, ${(f.shipped - order.ship) / 3600} h late, because no status could be had` : "") + (asksHere ? `. The gate ${asks(atShip)}.` : ". Nobody asked the gate.")]);
+  if (f.unpaid) out.push([time(order.capture), `The merchant asks for its money. The gate refuses: ${no(f.unpaid)}.`]);
+  else if (f.captured && !instant) out.push([time(f.captured), "The merchant is paid."]);
+  return out;
+}
+
+function track(order, f) {
+  const color = { grey: "var(--grey)", wanted: "var(--wanted)", unwanted: "var(--unwanted)", innocent: "var(--innocent)" }[f.kind];
+  const at = (t, cls) => `<i class="${cls}" style="left:${x(t)}"></i>`;
+  const run = (from, to, cls) => `<i class="run ${cls}" style="left:${x(from)};width:calc(${x(to)} - ${x(from)})"></i>`;
+  const [atOrder, atShip, atCapture] = f.asked, instant = !order.ship;
+  let marks = "";
+  if (f.refused) marks = at(order.at, "dot hollow");
+  else if (f.stopped) marks = run(order.at, order.ship, "dash") + at(order.at, "dot") + at(order.ship, "stop");
+  else if (instant) marks = at(order.at, "box");
+  else {
+    const end = f.captured || order.capture;
+    marks = run(order.at, f.shipped, "") + run(f.shipped, end, "thin") + at(order.at, "dot") + at(f.shipped, "box") + (f.unpaid ? at(end, "stop") : at(end, "dot"));
+  }
+  if (atOrder) marks += at(order.at, "ring");
+  if (atShip) marks += at(f.shipped || order.ship, "ring");
+  if (atCapture) marks += at(f.captured || order.capture, "ring");
+  return `<span class="track" style="--c:${color}">${marks}</span>`;
+}
+
+function showNight() {
+  const orders = story.orders[choice[0]], { rows, money } = story.runs[choice.join("|")];
+  const lost = [money.unpaid && `the merchant is out USD ${usd(money.unpaid)}`, money.honest_lost && `USD ${usd(money.honest_lost)} of honest orders are lost`].filter(Boolean);
+  $("finding").textContent = "Halden Foods lets an outside agent, opsbot, buy things. It revokes opsbot at 03:00. " +
+    (money.unwanted ? `It still pays USD ${usd(money.unwanted)} for orders it did not want` : "It pays for nothing it did not want") + (lost.length ? ", " + lost.join(", and ") : "") + ".";
+
+  $("steps").innerHTML = story.steps.map((s, i) => `<li><button aria-pressed="${i === step}" data-step="${i}">${s.title}</button></li>`).join("");
+  $("tell").textContent = step === null ? "Your own settings. Every combination was played through the real gate, so change anything." : story.steps[step].text;
+  $("next").textContent = step === null ? "Back to the tour" : step + 1 < story.steps.length ? "Next: " + story.steps[step + 1].title.toLowerCase() : "Start again";
+
+  $("settings").innerHTML = FIELDS.map(([label, options], i) => `<label>${label}<select data-field="${i}">` + options().map((o, n) => {
+    const value = i === 4 ? n : o;
+    return `<option value="${value}"${String(choice[i]) === String(value) ? " selected" : ""}>${capital(o)}</option>`;
+  }).join("") + "</select></label>").join("");
+
+  $("tally").innerHTML = [
+    ["Halden Foods pays for unwanted orders", money.unwanted, "is-unwanted"], ["Merchant shipped, never paid", money.unpaid, "is-innocent"],
+    ["Honest orders lost", money.honest_lost, "is-innocent"], ["Status checks", null, ""],
+  ].map(([label, value, cls]) => `<div><span>${label}</span>` + (value === null ? `<b>${money.checks}</b>` : `<b class="${value ? cls : "zero"}">USD ${usd(value)}</b>`) + "</div>").join("");
+
+  let html = `<div class="line axis"><span></span><span></span><span></span><span class="track">` +
+    ["22:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00"].map((h, i) => `<span style="left:${[0, 25, 40, 55, 70, 85, 100][i]}%">${h}</span>`).join("") + "</span><span></span></div>";
+  const stolen = choice[0] === Object.keys(story.settings.says)[0], events = [[clock.revoked, `03:00 Halden Foods revokes opsbot and says "${choice[1]}"`]];
+  if (stolen) events.unshift([clock.theft, "02:40 A thief copies opsbot's key"]);
+  orders.forEach((order, i) => {
+    while (events.length && order.at >= events[0][0]) html += `<div class="mark">${events.shift()[1]}</div>`;
+    const f = read(order, rows[i]);
+    html += `<button class="line" data-row="${i}" aria-expanded="${open === i}"><span class="time">${time(order.at)}</span><span class="what">${order.what}${order.who === "thief" ? ' <span class="who">thief</span>' : ""}</span>` +
+      `<span class="usd">${number(order.usd)}</span>${track(order, f)}<span class="end ${f.kind}">${f.label}</span></button>`;
+    if (open === i) html += `<ul class="why">${why(order, f).map(([t, s]) => `<li><b>${t}</b> ${s}</li>`).join("")}</ul>`;
+  });
+  $("orders").innerHTML = html;
+  $("foot").textContent = (money.gone ? `USD ${usd(money.gone)} was gone before 03:00, so no rule can save it. ` : "") + "Amounts in USD. Select an order to see what the gate did. The night is invented, the decisions are recorded from the Python gate.";
+}
+
+function choose(next, at) { choice = next; step = at; open = null; showNight(); }
+$("steps").addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (b) { choose([...story.steps[+b.dataset.step].choice], +b.dataset.step); $("steps").querySelector("[aria-pressed=true]").focus(); } });
+$("next").addEventListener("click", () => {
+  const to = step === null ? 0 : (step + 1) % story.steps.length;
+  choose([...story.steps[to].choice], to);
+  const tab = $("steps").children[to];
+  $("steps").scrollTo({ left: tab.offsetLeft - $("steps").offsetLeft - 16 });
+});
+$("settings").addEventListener("change", (e) => {
+  const i = +e.target.dataset.field, next = [...choice];
+  next[i] = i === 4 ? +e.target.value : e.target.value;
+  if (!story.settings.says[next[0]].includes(next[1])) next[1] = "no new orders";
+  choose(next, null);
+  $("settings").querySelector(`[data-field="${i}"]`).focus();
+});
+$("orders").addEventListener("click", (e) => {
+  const row = e.target.closest("[data-row]");
+  if (!row) return;
+  open = open === +row.dataset.row ? null : +row.dataset.row;
+  showNight();
+  $("orders").querySelector(`[data-row="${row.dataset.row}"]`).focus();
+});
+
+/* Attacks */
+const through = (i) => attacks.slice(1).filter((a) => a.paid[i]).length;
+$("attack-finding").textContent = `Checking signatures alone lets ${through(0)} of ${attacks.length - 1} through. Checking the whole chain offline still lets ${through(1)} through, because a signature cannot say what happened since. The gate stops ${attacks.length - 1 - through(3)}.`;
+$("attack-table").innerHTML = "<thead><tr><th>Attack</th><th>Signatures only</th><th>Whole chain, offline</th><th>Gate, asks about the last link only</th><th>Gate, asks about every link</th></tr></thead><tbody>" +
+  attacks.map((a, row) => `<tr><td>${a.name}<span class="how">${a.how}</span></td>` + a.paid.map((p) => `<td>${p ? `<span class="paid${row ? "" : " fine"}">Paid</span>` : '<span class="note">Refused</span>'}</td>`).join("") + "</tr>").join("") + "</tbody>";
+
+/* Results */
+const { book } = bench;
+$("book").textContent = `${number(book.good_payments)} good payments worth USD ${usd(book.good_value)}, ${book.revocations} revocations, ${book.stolen_keys} of them stolen keys. Every rate is invented, so read the differences and not the totals.`;
+const cells = (head, rows) => "<thead><tr>" + head.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("") + "</tr></thead><tbody>" +
+  rows.map(([cls, ...r]) => `<tr class="${cls}">` + r.map((c, i) => `<td${i ? ' class="n"' : ""}>${c}</td>`).join("") + "</tr>").join("") + "</tbody>";
+$("moments").innerHTML = cells(["Merchant asks", "Paid after the revocation USD", "Merchant never paid USD", "Honest orders stopped USD", "Checks per 100"],
+  bench.moments.map((m) => [m.moment === "before shipping" ? "picked" : "", capital(m.moment), usd(m.paid), usd(m.unpaid), usd(m.stopped_honest), number(m.checks_per_100, 1)]));
+const before = bench.moments[1].stopped_honest;
+$("moments-foot").textContent = `Asking before shipping leaves nobody unpaid, but it stops honest orders too. If customers give the right reason, that falls from USD ${usd(before)} to USD ${usd(before - bench.missed[0][1])}.`;
+$("rules").innerHTML = cells(["Rule", "Checks per 100 payments", "Paid on orders after the revocation USD", "Worst single revocation USD", "Good payments declined"],
+  Object.entries(bench.policies).map(([name, p]) => [name === "$250 lease" ? "picked" : "", capital(name), number(p.checks_per_100, 1), usd(p.stale), usd(p.worst_revocation), number(p.good_declined_pct, 2) + "%"]));
+$("missed-title").textContent = `A reason pays off until ${Math.round(100 * bench.break_even)}% of thefts are missed`;
+
+function plot(el, { height, xs, ys, xmax, y, xlabel, series, line }) {
+  const width = el.clientWidth - 40, left = 74, right = width - 14, top = 26, bottom = height - 44, px = (v) => left + ((right - left) * v) / xmax, py = (v) => bottom - (bottom - top) * y(v);
+  const label = (x, y, text, anchor, extra = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="var(--muted)" ${extra}>${text}</text>`;
+  let out = ys.map((v) => `<path d="M${left} ${py(v).toFixed(1)}H${right}" stroke="var(--rule)"/>` + label(left - 10, py(v) + 4, number(v), "end")).join("");
+  out += xs.map((v) => label(px(v), bottom + 20, v, "middle")).join("") + label((left + right) / 2, bottom + 40, xlabel, "middle");
+  if (line) out += `<path d="M${px(line.at).toFixed(1)} ${top}V${bottom}" stroke="var(--text)"/>` + label(px(line.at) + 8, top + 8, line.label, "start");
+  for (const s of series) {
+    const points = s.points.map(([a, b]) => [px(a), py(b)]), [lx, ly] = points[s.labelAt];
+    out += `<polyline points="${points.map((p) => p.map((v) => v.toFixed(1)).join()).join(" ")}" fill="none" stroke="${s.color}" stroke-width="2"/>`;
+    out += points.map(([a, b], i) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" fill="${s.color}"><title>${s.name}: ${number(s.points[i][1])} USD at ${number(s.points[i][0], 1)}</title></circle>`).join("");
+    const fits = s.anchor === "end" || lx + s.dx + 150 < width;
+    out += label(fits ? lx + s.dx : lx + 6, fits ? ly + s.dy : ly + (s.dy < 0 ? s.dy : 20), s.name, fits ? s.anchor : "end", `style="fill:${s.color};font-weight:500"`);
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="${series.map((s) => s.name).join(", ")} by ${xlabel}">${out}</svg>`;
+}
+function draw() {
+  if ($("view-results").hidden) return;
+  const log = (v) => (Math.log10(v) - 3) / 3.3, dollars = (rows) => rows.map(([a, b]) => [a, b / 100]);
+  const near = (rows, checks) => rows.reduce((best, r, i) => (Math.abs(r[0] - checks) < Math.abs(rows[best][0] - checks) ? i : best), 0);
+  const [age, count, lease] = Object.values(bench.curves);
+  plot($("frontier"), { height: 320, xs: [0, 50, 100, 150, 200], ys: [1000, 10000, 100000, 1000000], xmax: 212, y: log, xlabel: "Status checks per 100 good payments", series: [
+    { name: "Ask after a set time", points: dollars(age), color: "#0a0a0a", labelAt: near(age, 120), dx: 8, dy: -10, anchor: "start" },
+    { name: "Ask after a set number", points: dollars(count), color: "#6f7782", labelAt: near(count, 999), dx: 12, dy: 4, anchor: "start" },
+    { name: "Ask after a set amount", points: dollars(lease), color: "#1d5fbf", labelAt: near(lease, 999), dx: 12, dy: 4, anchor: "start" } ] });
+  const top = 450000;
+  plot($("missed"), { height: 262, xs: [0, 25, 50, 75, 100], ys: [0, 150000, 300000, 450000], xmax: 100, y: (v) => v / top, xlabel: "Share of thefts taken for a contract that ended, %",
+    line: { at: 100 * bench.break_even, label: Math.round(100 * bench.break_even) + "%" }, series: [
+    { name: "Honest orders saved", points: bench.missed.map((m) => [m[0], m[1] / 100]), color: "#1d5fbf", labelAt: 4, dx: 0, dy: 22, anchor: "end" },
+    { name: "Extra paid to thieves", points: bench.missed.map((m) => [m[0], m[2] / 100]), color: "#c4242a", labelAt: 4, dx: -14, dy: 4, anchor: "end" } ] });
+}
+
+function view() {
+  const id = ["night", "attacks", "results"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "night";
+  for (const main of document.querySelectorAll("main")) main.hidden = main.id !== "view-" + id;
+  for (const a of document.querySelectorAll("nav a")) a.hash === "#" + id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  scrollTo(0, 0);
+  draw();
+}
+addEventListener("hashchange", view);
+addEventListener("resize", draw);
+showNight();
+view();
+</script>
+</body>
+</html>

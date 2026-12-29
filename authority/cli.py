@@ -1,6 +1,7 @@
-"""stale-authority demo | orders | reasons | attacks | bench | show"""
+"""stale-authority demo | orders | reasons | attacks | bench | show | ui"""
 
 import argparse
+import json
 from pathlib import Path
 
 from authority.attacks import VERIFIERS, run_attacks
@@ -9,8 +10,10 @@ from authority.grants import Key, Limits, Refused, delegate, issue, sign_payment
 from authority.orders import MOMENTS
 from authority.report import POLICIES, write_results
 from authority.status import SignedStatus
+from authority.ui import page
 
 RESULTS = Path(__file__).parent.parent / "results"
+PAGE = Path(__file__).parent.parent / "docs" / "index.html"
 THREE_AM = 3 * 3_600
 
 
@@ -121,7 +124,7 @@ def attacks() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="stale-authority")
-    parser.add_argument("command", choices=("demo", "orders", "reasons", "attacks", "bench", "show"))
+    parser.add_argument("command", choices=("demo", "orders", "reasons", "attacks", "bench", "show", "ui"))
     command = parser.parse_args(argv).command
     if command == "demo":
         demo()
@@ -131,6 +134,9 @@ def main(argv: list[str] | None = None) -> int:
         reasons()
     elif command == "attacks":
         attacks()
+    elif command == "ui":
+        PAGE.write_text(page(json.loads((RESULTS / "bench.json").read_text())))
+        print(f"Open {PAGE}")
     else:
         if command == "bench":
             write_results(RESULTS)

@@ -112,6 +112,7 @@ replayed by an attacker, does not reset it.
 | Gate | `authority/gate.py` | Replay, shared budget, the freshness rule, and authorize, confirm, capture, void |
 | Attacks | `authority/attacks.py` | Fourteen attacks, four verifiers |
 | World and bench | `authority/world.py`, `authority/bench.py` | Synthetic weeks, same traffic for every rule |
+| Demo page | `authority/story.py`, `authority/ui.py`, `docs/index.html` | One night, recorded from the same gate and replay as the bench |
 | Orders | `authority/orders.py` | The same weeks with shipping and capture, asked at three moments, with right and wrong reasons |
 
 ### Decisions and tradeoffs
@@ -131,6 +132,8 @@ replayed by an attacker, does not reset it.
 ## Run
 
 ```bash
+open docs/index.html             # the demo page, nothing to install
+
 uv sync
 uv run stale-authority demo      # one night, two gates, real signatures
 uv run stale-authority orders    # one stolen order, asked about at three moments
@@ -139,6 +142,10 @@ uv run stale-authority attacks   # fourteen attacks, four verifiers
 uv run pytest
 uv run stale-authority bench     # rewrites results/, about a minute on ten cores
 ```
+
+The demo page is one file that works offline: a tour of one night with 16 orders, the fourteen attacks, and the
+results. Every combination of settings on it was played through the Python gate and recorded. The page only
+looks outcomes up, and a test fails if it no longer matches the code. `stale-authority ui` writes it again.
 
 No network, no API keys, no clock. Two bench runs give identical bytes, and CI fails if the committed
 results move.

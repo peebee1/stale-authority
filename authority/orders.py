@@ -8,17 +8,31 @@ goods left at or after the revocation.
 import heapq
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from functools import reduce
 
 from authority.gate import Freshness, Gate, Ledger
 from authority.grants import Refused
 from authority.status import PlainStatus
-from authority.world import Built
+from authority.world import Attempt, Built
 
 MOMENTS = ("at authorization", "before shipping", "at capture")
 RETRY = 3_600  # seconds a merchant waits before asking again during an outage
 ORDER, SHIP, CAPTURE = range(3)
+
+
+@dataclass
+class Fate:
+    """What happened to one order. Exactly one of refused, stopped, unpaid and captured is set."""
+
+    order: Attempt
+    checks: list[int] = field(default_factory=lambda: [0, 0, 0])  # status requests at order, shipping, capture
+    refused: str | None = None  # why the gate said no at checkout
+    shipped: int | None = None
+    stopped: str | None = None  # why the goods never left
+    captured: int | None = None
+    unpaid: str | None = None  # why the merchant was not paid for goods that left
+    late: bool = False  # shipping had to wait for a status
 
 
 @dataclass
@@ -75,20 +89,21 @@ def notices(world: Built, reasons: Reasons | None) -> Iterator[tuple[str, int, i
             yield digest, at, stolen_at if reasons.theft_date else 0
 
 
-def score_orders(world: Built, freshness: Freshness, moment: str, reasons: Reasons | None = None) -> Orders:
+def replay(world: Built, freshness: Freshness, moment: str, reasons: Reasons | None = None) -> list[Fate]:
+    """Run every order through the gates, in the order things happen."""
     status, ledger = PlainStatus(outages=world.outages), Ledger()
     for digest, at, orders_from in notices(world, reasons):
         status.revoke(digest, world.revoked_by[digest], at, orders_from)
     gates = [Gate(world.roots, status, freshness, ledger) for _ in range(world.config.gateways)]
-    r, per_gateway, per_revocation = Orders(), defaultdict(int), defaultdict(int)
+    fates, holds = [Fate(a) for a in world.attempts], {}
     events = [(a.at, number, ORDER) for number, a in enumerate(world.attempts)]  # already a heap: sorted
-    holds, shipped, late = {}, {}, set()
     asks_at = {"at authorization": None, "before shipping": SHIP, "at capture": CAPTURE}[moment]
 
     while events:
         now, number, step = heapq.heappop(events)
-        a = world.attempts[number]
-        gate, honest, code = gates[a.gateway], a.kind == "good", None
+        fate, code = fates[number], None
+        a = fate.order
+        gate = gates[a.gateway]
         before = gate.checks
         try:
             if step == ORDER:
@@ -97,54 +112,66 @@ def score_orders(world: Built, freshness: Freshness, moment: str, reasons: Reaso
                 gate.confirm(holds[number], a.amount, now)
         except Refused as refused:
             code = refused.code
-        if honest:
-            r.checks += gate.checks - before
+        fate.checks[step] += gate.checks - before
 
         if step == ORDER:
-            r.honest_orders += honest
-            r.honest_value += a.amount * honest
+            fate.refused = code
             if code is None:
                 heapq.heappush(events, (a.ship_at, number, SHIP))
-            elif a.kind == "stale":
-                r.refused_new += a.amount
-            elif a.kind == "early":
-                r.refused_early += a.amount
-            elif code == "budget_exceeded":
-                r.over_budget += a.amount
-            else:
-                r.declined += a.amount
         elif code in ("status_unavailable", "status_too_old"):
-            if step == SHIP and honest:
-                late.add(number)
+            fate.late |= step == SHIP
             heapq.heappush(events, (now + RETRY, number, step))
-        elif step == SHIP and code is None:
-            shipped[number] = now
+        elif step == CAPTURE:
+            fate.captured, fate.unpaid = (now, None) if code is None else (None, code)
+        elif code is None:
+            fate.shipped = now
             heapq.heappush(events, (now + a.capture_at - a.ship_at, number, CAPTURE))
-            if number in late:
-                r.longest_wait = max(r.longest_wait, now - a.ship_at)
-        elif step == SHIP and code == "revoked":
-            bucket = {"good": "stopped_honest", "early": "stopped_thief", "stale": "stopped_new"}[a.kind]
-            setattr(r, bucket, getattr(r, bucket) + a.amount)
-        elif step == SHIP:
+        else:
+            fate.stopped = code
+    return fates
+
+
+def tally(world: Built, fates: list[Fate]) -> Orders:
+    r, per_gateway, per_revocation = Orders(), defaultdict(int), defaultdict(int)
+
+    def add(bucket: str, amount: int) -> None:
+        setattr(r, bucket, getattr(r, bucket) + amount)
+
+    for fate in fates:
+        a = fate.order
+        if a.kind == "good":
+            r.honest_orders += 1
+            r.honest_value += a.amount
+            r.checks += sum(fate.checks)
+            r.waited += fate.late
+            if fate.late and fate.shipped is not None:
+                r.longest_wait = max(r.longest_wait, fate.shipped - a.ship_at)
+
+        if fate.refused is not None:
+            honest = "over_budget" if fate.refused == "budget_exceeded" else "declined"
+            add({"good": honest, "early": "refused_early", "stale": "refused_new"}[a.kind], a.amount)
+        elif fate.stopped == "revoked":
+            add({"good": "stopped_honest", "early": "stopped_thief", "stale": "stopped_new"}[a.kind], a.amount)
+        elif fate.stopped is not None:
             r.expired += a.amount
-        elif code is not None:
+        elif fate.unpaid is not None:
             r.unpaid += a.amount
         else:
-            cut, digest = min((world.revoked_at.get(d, shipped[number] + 1), d) for _, d in a.links)
-            if cut > shipped[number]:
+            cut, digest = min((world.revoked_at.get(d, fate.shipped + 1), d) for _, d in a.links)
+            if cut > fate.shipped:
                 r.paid_live += a.amount
                 continue
             per_gateway[digest, a.gateway] += a.amount
             per_revocation[digest] += a.amount
-            if a.kind == "stale":
-                r.paid_new += a.amount
-            else:
-                r.paid_open += a.amount
-                r.paid_open_thief += a.amount * (not honest)
-    r.waited = len(late)
+            add("paid_new" if a.kind == "stale" else "paid_open", a.amount)
+            r.paid_open_thief += a.amount * (a.kind == "early")
     r.worst_at_one_gateway = max(per_gateway.values(), default=0)
     r.worst_revocation = max(per_revocation.values(), default=0)
     return r
+
+
+def score_orders(world: Built, freshness: Freshness, moment: str, reasons: Reasons | None = None) -> Orders:
+    return tally(world, replay(world, freshness, moment, reasons))
 
 
 def score_orders_all(worlds: list[Built], freshness: Freshness, moment: str, reasons: Reasons | None = None) -> Orders:
