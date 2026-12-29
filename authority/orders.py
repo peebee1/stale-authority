@@ -7,6 +7,7 @@ goods left at or after the revocation.
 
 import heapq
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, fields
 from functools import reduce
 
@@ -50,10 +51,34 @@ class Orders:
         return Orders(**{name: how(getattr(self, name), getattr(other, name)) for name, how in merge.items()})
 
 
-def score_orders(world: Built, freshness: Freshness, moment: str) -> Orders:
-    status, ledger = PlainStatus(outages=world.outages), Ledger()
+@dataclass(frozen=True)
+class Reasons:
+    """What customers say when they revoke. A contract that ends says "no new orders". A stolen key says
+    "stop everything", or names the time of the theft."""
+
+    theft_date: bool = False
+    missed: float = 0.0  # share of thefts the customer takes for a contract that ends
+    corrected_after: int | None = None  # seconds until a missed theft is reported after all
+
+
+def notices(world: Built, reasons: Reasons | None) -> Iterator[tuple[str, int, int]]:
+    """Digest, time and `orders_from` of every revocation. Without reasons, each one stops everything."""
     for digest, at in world.revoked_at.items():
-        status.revoke(digest, world.revoked_by[digest], at)
+        stolen_at, draw = world.thefts.get(digest, (None, 1.0))
+        if reasons is None:
+            yield digest, at, 0
+        elif stolen_at is None or draw < reasons.missed:
+            yield digest, at, at
+            if stolen_at is not None and reasons.corrected_after is not None:
+                yield digest, at + reasons.corrected_after, 0
+        else:
+            yield digest, at, stolen_at if reasons.theft_date else 0
+
+
+def score_orders(world: Built, freshness: Freshness, moment: str, reasons: Reasons | None = None) -> Orders:
+    status, ledger = PlainStatus(outages=world.outages), Ledger()
+    for digest, at, orders_from in notices(world, reasons):
+        status.revoke(digest, world.revoked_by[digest], at, orders_from)
     gates = [Gate(world.roots, status, freshness, ledger) for _ in range(world.config.gateways)]
     r, per_gateway, per_revocation = Orders(), defaultdict(int), defaultdict(int)
     events = [(a.at, number, ORDER) for number, a in enumerate(world.attempts)]  # already a heap: sorted
@@ -122,5 +147,5 @@ def score_orders(world: Built, freshness: Freshness, moment: str) -> Orders:
     return r
 
 
-def score_orders_all(worlds: list[Built], freshness: Freshness, moment: str) -> Orders:
-    return reduce(Orders.__add__, (score_orders(world, freshness, moment) for world in worlds))
+def score_orders_all(worlds: list[Built], freshness: Freshness, moment: str, reasons: Reasons | None = None) -> Orders:
+    return reduce(Orders.__add__, (score_orders(world, freshness, moment, reasons) for world in worlds))

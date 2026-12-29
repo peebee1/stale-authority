@@ -88,17 +88,31 @@ confirmed as it leaves, the bound covers what **ships** after a revocation, when
 confirmed amount can always be captured. An unconfirmed one never can. Split shipments are confirmed one
 by one, and `void` gives back what has not shipped.
 
+**Say what happens to open orders.** A contract that ends and a stolen key need different things. So a
+revocation carries one signed time, `orders_from`: orders authorized at or after it do not ship.
+
+| The customer says | `orders_from` | Open orders |
+|---|---|---|
+| Stop everything, or nothing at all | 0 | All stopped |
+| No new orders | The second of the revocation | Ship |
+| Stolen since 02:45 | 02:45 | Ship if ordered before the theft |
+
+It is a time and not a word because of the lease: a gate can admit an order after "no new orders" was signed
+and before it hears about it. The gate compares the time with its own record of the order, so nobody can
+backdate one. A revocation can be tightened later and never loosened. Each one opens one lease, so "no new
+orders" followed by "stop everything" is bounded by two.
+
 The count starts when the status was **signed**, not when it was fetched. An old list served late, or
 replayed by an attacker, does not reset it.
 
 | Piece | File | What it does |
 |---|---|---|
 | Grants | `authority/grants.py` | Ed25519 chain. Each grant narrows the one above and is tied to it by hash |
-| Status | `authority/status.py` | Each issuer signs the list of grants it has revoked |
+| Status | `authority/status.py` | Each issuer signs the list of grants it has revoked, and from when orders are void |
 | Gate | `authority/gate.py` | Replay, shared budget, the freshness rule, and authorize, confirm, capture, void |
 | Attacks | `authority/attacks.py` | Fourteen attacks, four verifiers |
 | World and bench | `authority/world.py`, `authority/bench.py` | Synthetic weeks, same traffic for every rule |
-| Orders | `authority/orders.py` | The same weeks with shipping and capture, asked at three moments |
+| Orders | `authority/orders.py` | The same weeks with shipping and capture, asked at three moments, with right and wrong reasons |
 
 ### Decisions and tradeoffs
 
@@ -111,6 +125,7 @@ replayed by an attacker, does not reset it.
 | The grant's identity leaves out its signature | Signature hex can be re-cased, and a new identity would reset the budget and the revocation | None found |
 | Ask before shipping, never at capture | Stopping an unshipped order costs little. Refusing a capture bills the merchant for goods that left | One new call in the merchant's shipping flow |
 | An end date is checked at authorization only | An end date says until when the agent may order. A revocation says stop | An order can ship after the grant ran out |
+| No reason means stop everything | A customer in a hurry gets the safe answer | Honest orders stop until somebody gives a reason |
 | One lease per gate | No shared state between gates | N gates means N times the lease |
 
 ## Run
@@ -119,6 +134,7 @@ replayed by an attacker, does not reset it.
 uv sync
 uv run stale-authority demo      # one night, two gates, real signatures
 uv run stale-authority orders    # one stolen order, asked about at three moments
+uv run stale-authority reasons   # two open orders, three kinds of revocation
 uv run stale-authority attacks   # fourteen attacks, four verifiers
 uv run pytest
 uv run stale-authority bench     # rewrites results/, about a minute on ten cores
@@ -209,9 +225,9 @@ paid for. The loss moved to the merchant.
 of 157,705 orders shipped late, by up to four hours, because a status list was down. An outage at checkout
 loses a sale. An outage before shipping only delays a parcel.
 
-**It also stops honest orders.** USD 169,845 was ordered by a working agent before the customer revoked. If
-the key was stolen, stopping is right. If a contract ended, the customer may still want the goods, and a
-status list cannot say which. So the next table leaves honest orders out and counts only orders placed
+**It also stops honest orders.** USD 169,845 was ordered by a working agent before the customer revoked. The
+list in this table only says "revoked", so everything stops.
+[A reason fixes most of that](#saying-why). The next table leaves honest orders out and counts only orders placed
 after the revocation, or by a thief before it:
 
 | World | Asked at authorization USD | Asked before shipping USD | Reduction % | Honest orders stopped USD |
@@ -225,6 +241,44 @@ after the revocation, or by a thief before it:
 My bar was to cut the money at least in half. **Three of these five worlds miss it.** A thief who buys gift
 cards or API credit has the goods in the same second, and no later question brings them back. This check
 pays off when goods take time to leave.
+
+### Saying why
+
+Same weeks, USD 250 lease, asked before shipping. Now contract ends say "no new orders" and stolen keys say
+"stop everything". Unwanted orders are those placed after the revocation, or by a thief before it.
+
+| What customers say | Checks per 100 good orders | Honest orders stopped USD | Paid for unwanted orders USD | Thief's orders stopped USD |
+| --- | --- | --- | --- | --- |
+| no reason, stop everything | 46.9 | 169,845 | 36,669 | 411,604 |
+| right reason | 47.1 | 49,438 | 37,019 | 411,604 |
+| right reason and the time of the theft | 47.1 | 201 | 36,906 | 411,604 |
+| 1 theft in 10 missed | 47.1 | 43,491 | 83,543 | 365,080 |
+| 1 theft in 4 missed | 47.1 | 39,524 | 156,319 | 292,237 |
+| 1 theft in 2 missed | 47.1 | 20,343 | 249,230 | 199,086 |
+| every theft missed | 47.1 | 0 | 448,047 | 0 |
+| every theft missed, corrected after 24 h | 47.1 | 16,562 | 268,757 | 179,537 |
+| every theft missed, corrected after 6 h | 47.1 | 36,471 | 64,416 | 384,094 |
+
+**The right reason saves most honest orders and costs almost nothing.** Honest orders stopped fall by 71
+percent, and unwanted orders rise by 1 percent. Naming the time of the theft saves nearly all the rest, if
+the customer knows it exactly.
+
+**The wrong reason pays the thief.** Customers often find out about a theft later. In this data a reason stops
+being worth it once they take **one theft in three** for a contract that ended. That counts a stopped honest
+order as a full loss. It is usually less, so the real limit is lower.
+
+**Correcting it helps if it is quick.** With every theft missed at first, a correction after 6 hours still
+beats giving no reason. After 24 hours it does not, because half the parcels have left.
+
+The limit depends on how goods ship:
+
+| World | Honest orders stopped, no reason USD | With the right reason USD | Unwanted, no reason USD | With the right reason USD | Worse than no reason once customers miss |
+| --- | --- | --- | --- | --- | --- |
+| base | 169,845 | 49,438 | 36,669 | 37,019 | 33% of thefts |
+| thief buys only instant goods | 169,403 | 48,997 | 42,010 | 42,360 | no thief's orders waiting |
+| no stolen keys | 165,215 | 0 | 34,392 | 34,758 | no thief's orders waiting |
+| orders ship in 3 days | 345,677 | 93,734 | 32,224 | 32,462 | 79% of thefts |
+| 9 in 10 delivered at once | 26,641 | 8,423 | 61,828 | 61,963 | 41% of thefts |
 
 ### Where the gain shrinks
 
@@ -285,7 +339,8 @@ know what its siblings spent or what happened after it was signed.
 - **A merchant can confirm early.** One who confirms at checkout is guaranteed the money and the customer
   loses the chance to stop the order. The gate cannot see a parcel leave. That needs a contract term or a
   carrier scan.
-- A revocation carries no reason, so "no new orders" and "stop everything" look the same.
+- **A reason is only as good as the customer's guess.** Nothing here detects a theft. How often real customers
+  get it wrong is unknown, and that number decides whether to offer "no new orders" at all.
 - The gate does not check who calls `confirm`, `capture` or `void`. In production that is the merchant's own
   login. An agent must never have it.
 - Shipping and capture times are invented too. Refunds, returns and recalled parcels are not modelled.
@@ -304,6 +359,10 @@ know what its siblings spent or what happened after it was signed.
   ([Core Rules](https://usa.visa.com/dam/VCOM/download/about-visa/visa-rules-public.pdf), 7.6.1.1).
 - Checking a mandate again at capture:
   [Mandate Lifecycle Extensions](https://www.tdcommons.org/dpubs_series/11517), Kirby, August 2026.
+- Saying why, and since when: X.509 revocation lists have a reason code and an invalidity date
+  ([RFC 5280](https://www.rfc-editor.org/rfc/rfc5280), 5.3.1 and 5.3.2). For agents,
+  [draft-sato-soos-mad](https://datatracker.ietf.org/doc/draft-sato-soos-mad/) separates a compromise from an
+  ordinary revocation.
 - Bounding stale authority by operation count: [arXiv 2603.09875](https://arxiv.org/abs/2603.09875).
 - Measuring when a revocation is really complete: [arXiv 2610.15991](https://arxiv.org/abs/2610.15991).
 - The idea: [a16z, Big Ideas 2027](https://a16z.com/newsletter/big-ideas-2027-part-1/).
@@ -313,6 +372,6 @@ short. If you know some, open an issue.
 
 ## Next
 
-The full plan is in [docs/PLAN.md](docs/PLAN.md). First: a revocation that says
-whether open orders should still ship, then a lease shared between gates, then the gate inside
+The full plan is in [docs/PLAN.md](docs/PLAN.md). First: a lease shared between
+gates, then the gate inside
 [agentic-commerce-protocol-poc](https://github.com/peebee1/agentic-commerce-protocol-poc).

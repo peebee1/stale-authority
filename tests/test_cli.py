@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from authority.cli import demo, main, orders
+from authority.cli import demo, main, orders, reasons
 
 ROOT = Path(__file__).parent.parent
 
@@ -19,8 +19,16 @@ def test_orders_demo_shows_who_loses_at_each_moment():
     }
 
 
+def test_reasons_demo_shows_which_order_ships():
+    assert reasons() == {
+        "stop everything": [False, False],
+        "no new orders": [True, True],
+        "stolen since 02:45": [True, False],
+    }
+
+
 def test_commands_print_something(capsys):
-    for command in ("demo", "orders", "attacks", "show"):
+    for command in ("demo", "orders", "reasons", "attacks", "show"):
         assert main([command]) == 0
         assert capsys.readouterr().out
 

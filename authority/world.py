@@ -59,6 +59,8 @@ class Built:
     revoked_by: dict[str, str]
     outages: dict[str, list[tuple[int, int]]]
     drains: list[tuple[int, str]] = field(default_factory=list)  # revocation time and issuer
+    thefts: dict[str, tuple[int, float]] = field(default_factory=dict)  # digest to when the key was stolen,
+    # and a draw from 0 to 1: the customer misses the theft when it is below the share of thefts missed
 
 
 def build(seed: int, config: World = World()) -> Built:
@@ -129,6 +131,8 @@ def _customer_week(seed: int, config: World, world: Built, name: str, keys: list
             if hostile < config.hostile_share:
                 drains.append((cut, links[:depth]))
                 world.drains.append((cut, grant.signer))
+                missed = _stream(seed, name, f"missed/{depth}").random()
+                world.thefts[digest] = max(0, cut - config.drain_before), missed
 
     gateway = _stream(seed, name, "gateway")
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from authority.attacks import VERIFIERS, run_attacks
 from authority.bench import Score, match_checks, score, score_all
 from authority.gate import Freshness
-from authority.orders import MOMENTS, Orders, score_orders_all
+from authority.orders import MOMENTS, Orders, Reasons, score_orders_all
 from authority.world import World, build
 
 SEEDS = range(1, 11)
@@ -50,6 +50,18 @@ ORDER_WORLDS = {
     "orders ship in 3 days": {"ship_hours": 72.0},
     "9 in 10 delivered at once": {"instant_share": 0.9},
 }
+TOLD, ALL_MISSED = Reasons(), Reasons(missed=1.0)
+REASONS = {
+    "no reason, stop everything": None,
+    "right reason": TOLD,
+    "right reason and the time of the theft": Reasons(theft_date=True),
+    "1 theft in 10 missed": Reasons(missed=0.1),
+    "1 theft in 4 missed": Reasons(missed=0.25),
+    "1 theft in 2 missed": Reasons(missed=0.5),
+    "every theft missed": ALL_MISSED,
+    "every theft missed, corrected after 24 h": Reasons(missed=1.0, corrected_after=DAY),
+    "every theft missed, corrected after 6 h": Reasons(missed=1.0, corrected_after=6 * HOUR),
+}
 
 
 def row(s: Score) -> dict:
@@ -76,10 +88,24 @@ def matched(job: tuple[dict, int]) -> dict:
     return out
 
 
-def order_row(job: tuple[dict, str, str]) -> dict:
-    change, rule, moment = job
-    o: Orders = score_orders_all([build(seed, World(**change)) for seed in SEEDS], POLICIES[rule], moment)
+def order_row(job: tuple[dict, str, str, Reasons | None]) -> dict:
+    change, rule, moment, reasons = job
+    o: Orders = score_orders_all([build(seed, World(**change)) for seed in SEEDS], POLICIES[rule], moment, reasons)
     return {"rule": rule, "moment": moment, "checks_per_100": round(100 * o.checks / o.honest_orders, 1), **asdict(o)}
+
+
+def unwanted(r: dict) -> int:
+    """Paid for orders placed after the revocation, or by a thief before it."""
+    return r["paid_new"] + r["paid_open_thief"]
+
+
+def break_even(silent: dict, told: dict, missed: dict) -> float | None:
+    """The share of thefts customers can miss before the thief gains more than honest orders are saved.
+    Both sides grow in a straight line with that share. None means the thief never catches up."""
+    saved, lost = silent["stopped_honest"] - told["stopped_honest"], unwanted(told) - unwanted(silent)
+    more_saved, more_lost = told["stopped_honest"] - missed["stopped_honest"], unwanted(missed) - unwanted(told)
+    share = (saved - lost) / (more_lost - more_saved) if more_lost > more_saved else math.inf
+    return round(share, 3) if share <= 1 else None
 
 
 def run_bench() -> dict:
@@ -88,9 +114,11 @@ def run_bench() -> dict:
     jobs = [({}, lease) for lease in LEASES] + [(change, 250_00) for change in VARIANTS.values()]
     with ProcessPoolExecutor() as pool:
         matches = pool.map(matched, jobs)
-        orders = pool.map(order_row, [({}, rule, moment) for rule in ORDER_RULES for moment in MOMENTS])
-        elsewhere = pool.map(order_row, [(w, "$250 lease", m) for w in ORDER_WORLDS.values() for m in MOMENTS[:2]])
-        matches, orders, elsewhere = list(matches), list(orders), list(elsewhere)
+        orders = pool.map(order_row, [({}, rule, moment, None) for rule in ORDER_RULES for moment in MOMENTS])
+        elsewhere = pool.map(order_row, [(w, "$250 lease", m, None) for w in ORDER_WORLDS.values() for m in MOMENTS[:2]])
+        said = pool.map(order_row, [({}, "$250 lease", MOMENTS[1], reasons) for reasons in REASONS.values()])
+        told = pool.map(order_row, [(w, "$250 lease", MOMENTS[1], r) for w in ORDER_WORLDS.values() for r in (TOLD, ALL_MISSED)])
+        matches, orders, elsewhere, said, told = list(matches), list(orders), list(elsewhere), list(said), list(told)
     attempts = [a for w in worlds for a in w.attempts]
     good = sorted(a.amount for a in attempts if a.kind == "good")
     return {
@@ -115,6 +143,11 @@ def run_bench() -> dict:
         "variants": dict(zip(VARIANTS, matches[len(LEASES) :])),
         "orders": orders,
         "order_worlds": dict(zip(ORDER_WORLDS, zip(elsewhere[::2], elsewhere[1::2]))),
+        "reasons": dict(zip(REASONS, said)),
+        "reason_worlds": {
+            name: {"silent": silent, "told": right, "missed": wrong, "break_even": break_even(silent, right, wrong)}
+            for name, silent, right, wrong in zip(ORDER_WORLDS, elsewhere[1::2], told[::2], told[1::2])
+        },
         "curves": {name: [row(score_all(worlds, rule)) for rule in rules] for name, rules in CURVES.items()},
     }
 
@@ -160,12 +193,31 @@ def orders_table(rows: list[dict]) -> str:
 
 
 def order_worlds_table(rows: dict[str, tuple[dict, dict]]) -> str:
-    def harm(r: dict) -> int:
-        return r["paid_new"] + r["paid_open_thief"]
-
     return table(
         ["World", "Asked at authorization USD", "Asked before shipping USD", "Reduction %", "Honest orders stopped USD"],
-        [[n, usd(harm(a)), usd(harm(b)), round(100 - 100 * harm(b) / harm(a)), usd(b["stopped_honest"])] for n, (a, b) in rows.items()],
+        [[n, usd(unwanted(a)), usd(unwanted(b)), round(100 - 100 * unwanted(b) / unwanted(a)), usd(b["stopped_honest"])] for n, (a, b) in rows.items()],
+    )  # fmt: skip
+
+
+def reasons_table(rows: dict[str, dict]) -> str:
+    return table(
+        ["What customers say", "Checks per 100 good orders", "Honest orders stopped USD", "Paid for unwanted orders USD",
+         "Thief's orders stopped USD"],
+        [[n, r["checks_per_100"], usd(r["stopped_honest"]), usd(unwanted(r)), usd(r["stopped_thief"])] for n, r in rows.items()],
+    )  # fmt: skip
+
+
+def reason_worlds_table(rows: dict[str, dict]) -> str:
+    def share(r: dict) -> str:
+        if not r["missed"]["paid_open_thief"]:
+            return "no thief's orders waiting"
+        return "never" if r["break_even"] is None else f"{100 * r['break_even']:.0f}% of thefts"
+
+    return table(
+        ["World", "Honest orders stopped, no reason USD", "With the right reason USD", "Unwanted, no reason USD",
+         "With the right reason USD", "Worse than no reason once customers miss"],
+        [[n, usd(r["silent"]["stopped_honest"]), usd(r["told"]["stopped_honest"]), usd(unwanted(r["silent"])),
+          usd(unwanted(r["told"])), share(r)] for n, r in rows.items()],
     )  # fmt: skip
 
 
@@ -190,6 +242,10 @@ def markdown(bench: dict, attacks: dict) -> str:
         "## Authorize, ship, capture in other worlds, $250 lease\n",
         "Money paid for orders placed after the revocation, or placed by a thief before it.\n",
         order_worlds_table(bench["order_worlds"]),
+        "## Revocations with a reason, $250 lease, asked before shipping\n",
+        "Unwanted: ordered after the revocation, or by a thief before it. Missed: the customer took a theft for a contract that ended.\n",
+        reasons_table(bench["reasons"]),
+        "## Revocations with a reason in other worlds\n", reason_worlds_table(bench["reason_worlds"]),
         "## Attacks\n",
         table(["Attack", *VERIFIERS], [[name, *(verdict[paid] for paid in row.values())] for name, row in attacks.items()]),
     ])  # fmt: skip

@@ -33,7 +33,7 @@ def test_outage_raises_instead_of_answering():
 
 def test_forged_snapshot_counts_as_no_answer():
     status = SignedStatus([ISSUER])
-    status.tamper = lambda snapshot: replace(snapshot, revoked=frozenset())
+    status.tamper = lambda snapshot: replace(snapshot, revoked={})
     status.revoke("g1", ISSUER.public, at=1)
     with pytest.raises(StatusUnavailable):
         status.fetch(ISSUER.public, 5)

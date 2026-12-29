@@ -5,8 +5,12 @@ by siblings, and how much has been admitted since the last trustworthy revocatio
 
 An admitted payment is a hold. The merchant confirms it before goods leave, which asks the freshness
 rule again, and captures it after. A confirmed amount can always be captured, whatever is revoked later.
+
+A revocation says from when orders are void. The gate compares that with its own record of when it
+authorized the order, so neither the agent nor the merchant can backdate one.
 """
 
+import math
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 
@@ -81,7 +85,8 @@ class Gate:
         self.ledger = ledger if ledger is not None else Ledger()
         self.snapshots: dict[str, Snapshot] = {}
         self.unverified: dict[str, Unverified] = defaultdict(Unverified)
-        self.dead: set[str] = set()  # revocation is permanent, so remember it through outages
+        # Orders authorized at or after this time do not ship. Permanent, so remembered through outages.
+        self.void_from: dict[str, int] = {}
         self.checks = 0
 
     def authorize(self, request: Request, now: int) -> HoldId:
@@ -102,7 +107,7 @@ class Gate:
         for grant, digest in links:
             if self.ledger.spent[digest] + amount > grant.limits.budget:
                 raise Refused("budget_exceeded", grant.id)
-        self._require_live(links, hold_id, amount, now)
+        self._require_live(links, hold_id, amount, now, now)
         self.ledger.holds[hold_id] = Hold(links, amount, now)
         for _, digest in links:
             self.ledger.spent[digest] += amount
@@ -121,7 +126,7 @@ class Gate:
         if hold.confirmed + amount > hold.amount:
             raise Refused("over_authorized")
         try:
-            self._require_live(hold.links, hold_id, amount, now)
+            self._require_live(hold.links, hold_id, amount, now, hold.at)
         except Refused as refused:
             if refused.code == "revoked":
                 self.void(hold_id)
@@ -154,19 +159,24 @@ class Gate:
             raise Refused("bad_amount")
         return self.ledger.holds[hold_id]
 
-    def _require_live(self, links: list[tuple[Grant, str]], hold_id: HoldId, amount: int, now: int) -> None:
+    def _require_live(self, links: list[tuple[Grant, str]], hold_id: HoldId, amount: int, now: int, ordered: int) -> None:
         for grant, digest in links[-1:] if self.freshness.leaf_only else links:
-            if digest not in self.dead and self._stale(grant.signer, digest, hold_id, amount, now):
-                self._refresh(grant, digest, hold_id, amount, now)
-            if digest in self.dead:
+            if self._stale(grant.signer, digest, hold_id, amount, now, ordered):
+                self._refresh(grant, digest, hold_id, amount, now, ordered)
+            if self._void(digest, ordered):
                 raise Refused("revoked", grant.id)
 
-    def _stale(self, issuer: str, digest: str, hold_id: HoldId, amount: int, now: int) -> bool:
+    def _void(self, digest: str, ordered: int) -> bool:
+        return ordered >= self.void_from.get(digest, math.inf)
+
+    def _stale(self, issuer: str, digest: str, hold_id: HoldId, amount: int, now: int, ordered: int) -> bool:
         rule, snapshot = self.freshness, self.snapshots.get(issuer)
         waiting = self.unverified[digest]
         if snapshot is not None:
-            if digest in snapshot.revoked:
-                self.dead.add(digest)
+            if digest in snapshot.revoked:  # listed means no orders from now on, whatever time it names
+                known = self.void_from.get(digest, snapshot.issued_at)
+                self.void_from[digest] = min(known, snapshot.revoked[digest])
+            if self._void(digest, ordered):
                 return False
             waiting.settle(snapshot.issued_at)
             if snapshot.issued_at >= now:
@@ -178,7 +188,7 @@ class Gate:
             return True
         return rule.max_spend is not None and waiting.total + amount - min(held, amount) > rule.max_spend
 
-    def _refresh(self, grant: Grant, digest: str, hold_id: HoldId, amount: int, now: int) -> None:
+    def _refresh(self, grant: Grant, digest: str, hold_id: HoldId, amount: int, now: int, ordered: int) -> None:
         self.checks += 1
         try:
             fresh = self.status.fetch(grant.signer, now)
@@ -188,7 +198,7 @@ class Gate:
             held, problem = self.snapshots.get(grant.signer), "status_too_old"
             if held is None or fresh.issued_at > held.issued_at:  # a replayed old list must not win
                 self.snapshots[grant.signer] = fresh
-        if fresh is not None and not self._stale(grant.signer, digest, hold_id, amount, now):
+        if fresh is not None and not self._stale(grant.signer, digest, hold_id, amount, now, ordered):
             return
         waiting = self.unverified[digest]
         if waiting.total + amount - min(waiting.held(hold_id), amount) > self.freshness.outage_spend:

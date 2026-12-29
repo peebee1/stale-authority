@@ -121,6 +121,14 @@ gives a reason. Contract ends say "no new orders", stolen keys say "stop everyth
    money the thief gets must stay under the honest orders saved. Otherwise the reason is a liability and the
    repo says so. The share where the two are equal gets published either way.
 
+**Result, v0.3.** All three parts pass. Honest orders stopped fall from USD 169,845 to USD 49,438, 71 percent.
+Unwanted orders rise from USD 36,669 to USD 37,019, 1 percent. With one theft in ten missed, the thief gets
+USD 46,874 more and honest orders get USD 126,354 back. The two are equal at 33 percent of thefts missed. In
+the other worlds with thief's orders waiting, that is 41 and 79 percent. No data says how often real customers
+miss a theft.
+
+One thing the plan did not see: tightening a revocation opens a second lease, so the bound is per notice.
+
 | # | Slice | Files | Done when |
 |---|---|---|---|
 | 1 | One signed time per revocation, strictest wins | `authority/status.py` | An edited reason is no answer |

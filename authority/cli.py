@@ -1,4 +1,4 @@
-"""stale-authority demo | orders | attacks | bench | show"""
+"""stale-authority demo | orders | reasons | attacks | bench | show"""
 
 import argparse
 from pathlib import Path
@@ -85,6 +85,34 @@ def orders() -> dict[str, dict[str, int]]:
     return losses
 
 
+def reasons() -> dict[str, list[bool]]:
+    """Two open orders, one from the agent and one from a thief. Returns which of them ship."""
+    acme, opsbot = Key.from_seed("acme"), Key.from_seed("opsbot")
+    limits = Limits(("cloud",), per_payment=500_00, budget=20_000_00, starts=0, expires=86_400, depth=1)
+    root = issue(acme, "acme", opsbot.public, limits, "acme to opsbot")
+    stolen = THREE_AM - 900
+    waiting = {"server parts, ordered by opsbot": 3_600, "laptop, ordered by the thief": THREE_AM - 600}
+    says, ships = {"stop everything": 0, "no new orders": THREE_AM, "stolen since 02:45": stolen}, {}
+    for reason, orders_from in says.items():
+        status = SignedStatus([acme])
+        status.revoke(root.digest(), acme.public, THREE_AM, orders_from)
+        gate, ships[reason] = Gate({"acme": acme.public}, status, POLICIES["$250 lease"]), []
+        requests = [(sign_payment((root,), opsbot, name, "cloud", 450_00, at), at) for name, at in waiting.items()]
+        for hold in [gate.authorize(request, at) for request, at in requests]:
+            try:
+                gate.confirm(hold, 450_00, 9 * 3_600)
+                ships[reason].append(True)
+            except Refused:
+                ships[reason].append(False)
+
+    print("opsbot's key was stolen at 02:45. At 03:00 acme revokes opsbot. Both orders ship at 09:00.\n")
+    print(f"{'open order':34}{'authorized':12}" + "".join(f"{reason:22}" for reason in says))
+    for number, (name, at) in enumerate(waiting.items()):
+        print(f"{name:34}{clock(at):12}" + "".join(f"{'ships' if ships[r][number] else 'stopped':22}" for r in says))
+    print('\n"no new orders" is right when a contract ends. Said about a stolen key, it pays the thief.')
+    return ships
+
+
 def attacks() -> None:
     print(f"{'':24}" + "".join(f"{name:18}" for name in VERIFIERS))
     for name, row in run_attacks().items():
@@ -93,12 +121,14 @@ def attacks() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="stale-authority")
-    parser.add_argument("command", choices=("demo", "orders", "attacks", "bench", "show"))
+    parser.add_argument("command", choices=("demo", "orders", "reasons", "attacks", "bench", "show"))
     command = parser.parse_args(argv).command
     if command == "demo":
         demo()
     elif command == "orders":
         orders()
+    elif command == "reasons":
+        reasons()
     elif command == "attacks":
         attacks()
     else:

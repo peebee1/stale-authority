@@ -97,6 +97,32 @@ Money paid for orders placed after the revocation, or placed by a thief before i
 | orders ship in 3 days | 480,757 | 32,224 | 93 | 345,677 |
 | 9 in 10 delivered at once | 120,095 | 61,828 | 49 | 26,641 |
 
+## Revocations with a reason, $250 lease, asked before shipping
+
+Unwanted: ordered after the revocation, or by a thief before it. Missed: the customer took a theft for a contract that ended.
+
+| What customers say | Checks per 100 good orders | Honest orders stopped USD | Paid for unwanted orders USD | Thief's orders stopped USD |
+| --- | --- | --- | --- | --- |
+| no reason, stop everything | 46.9 | 169,845 | 36,669 | 411,604 |
+| right reason | 47.1 | 49,438 | 37,019 | 411,604 |
+| right reason and the time of the theft | 47.1 | 201 | 36,906 | 411,604 |
+| 1 theft in 10 missed | 47.1 | 43,491 | 83,543 | 365,080 |
+| 1 theft in 4 missed | 47.1 | 39,524 | 156,319 | 292,237 |
+| 1 theft in 2 missed | 47.1 | 20,343 | 249,230 | 199,086 |
+| every theft missed | 47.1 | 0 | 448,047 | 0 |
+| every theft missed, corrected after 24 h | 47.1 | 16,562 | 268,757 | 179,537 |
+| every theft missed, corrected after 6 h | 47.1 | 36,471 | 64,416 | 384,094 |
+
+## Revocations with a reason in other worlds
+
+| World | Honest orders stopped, no reason USD | With the right reason USD | Unwanted, no reason USD | With the right reason USD | Worse than no reason once customers miss |
+| --- | --- | --- | --- | --- | --- |
+| base | 169,845 | 49,438 | 36,669 | 37,019 | 33% of thefts |
+| thief buys only instant goods | 169,403 | 48,997 | 42,010 | 42,360 | no thief's orders waiting |
+| no stolen keys | 165,215 | 0 | 34,392 | 34,758 | no thief's orders waiting |
+| orders ship in 3 days | 345,677 | 93,734 | 32,224 | 32,462 | 79% of thefts |
+| 9 in 10 delivered at once | 26,641 | 8,423 | 61,828 | 61,963 | 41% of thefts |
+
 ## Attacks
 
 | Attack | signatures_only | offline_chain | gate_last_link | gate |
