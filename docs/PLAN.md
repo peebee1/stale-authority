@@ -87,10 +87,49 @@ thief buys only instant goods, 48 with no stolen keys, 49 when nine in ten order
 | 4 | Same orders, three moments to ask | `authority/orders.py` | Every order is accounted for once |
 | 5 | Results, demo, README | `authority/report.py`, `authority/cli.py` | CI re-derives everything |
 
-### 2.2 onwards
+### 2.2 A revocation that says what happens to open orders (v0.3)
 
-2. A reason on a revocation: "no new orders" or "stop everything". Without it, asking before shipping
-   stops USD 169,845 of honest orders in the base world.
+In v0.2 every revocation stops every open order, because the list only says "revoked". That cost USD
+169,845 of honest orders in the base world. A customer who ends a contract and a customer whose key was
+stolen need different things, and only they know which one it is.
+
+**What exists.** X.509 revocation lists have carried a reason code and an invalidity date, "the date on
+which it is known or suspected that the private key was compromised", for decades (RFC 5280, 5.3.1 and
+5.3.2). `draft-sato-soos-mad-06` has a compromise class for agent mandates. Not new. What I have not found
+is the price of getting the reason wrong.
+
+**The rule.** A word is not enough. Under a lease, a gate can admit an order after "no new orders" was
+signed and before it hears about it. So each revocation carries one time, `orders_from`: orders authorized
+at or after it do not ship.
+
+| The customer says | `orders_from` |
+|---|---|
+| Stop everything, or nothing at all | 0 |
+| No new orders | The second of the revocation |
+| Stolen since 02:45 | 02:45 |
+
+A revocation can be tightened later and never loosened. A grant with open orders keeps using its lease,
+because "no new orders" can turn into "stop everything" while a parcel waits.
+
+**The bar, written before any numbers.** USD 250 lease, asked before shipping, against v0.2 where nobody
+gives a reason. Contract ends say "no new orders", stolen keys say "stop everything":
+
+1. Honest orders stopped must fall by at least half.
+2. Money paid for orders placed after the revocation, or by a thief before it, must not rise by more than a
+   tenth.
+3. A customer often learns about a theft later. With one theft in ten reported as "no new orders", the extra
+   money the thief gets must stay under the honest orders saved. Otherwise the reason is a liability and the
+   repo says so. The share where the two are equal gets published either way.
+
+| # | Slice | Files | Done when |
+|---|---|---|---|
+| 1 | One signed time per revocation, strictest wins | `authority/status.py` | An edited reason is no answer |
+| 2 | The gate compares it with its own record of when the order was authorized | `authority/gate.py` | Per notice and per gate, what ships against it stays under the lease |
+| 3 | Reasons and wrong reasons on the same orders | `authority/world.py`, `authority/orders.py` | v0.1 and v0.2 numbers do not move by a byte |
+| 4 | Results, demo, README | `authority/report.py`, `authority/cli.py` | CI re-derives everything |
+
+### 2.3 onwards
+
 3. Shared lease across gateways. Today the bound is L per gateway, so N gateways means N times L.
    Compare a split lease with a central counter.
 4. Hold a large payment until the next published list instead of declining it. With a list every 60
