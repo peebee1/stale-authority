@@ -23,7 +23,7 @@ def setup(freshness, **status):
 
 
 def pay(gate, at, amount=10_00, pid=None, grants=(ROOT, CHILD), key=WORKER):
-    gate.pay(sign_payment(grants, key, pid or f"p{at}", "cloud", amount, at), at)
+    gate.authorize(sign_payment(grants, key, pid or f"p{at}", "cloud", amount, at), at)
 
 
 def code(gate, *args, **kwargs):

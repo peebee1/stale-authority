@@ -22,7 +22,7 @@ jobs:
         run: uv run pytest
 
       - name: Demo runs
-        run: uv run stale-authority demo
+        run: uv run stale-authority demo && uv run stale-authority orders
 
       - name: Committed results reproduce byte for byte
         run: |

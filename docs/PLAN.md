@@ -50,14 +50,54 @@ no revocation comes from a stolen key, which is under the bar. The gain is prote
 
 ## Stage 2: make it usable
 
-1. Authorize and capture. A payment authorized before the revocation and captured after it is the
-   case every card team will ask about first. Add a capture-time rule and price it.
-2. Shared lease across gateways. Today the bound is L per gateway, so N gateways means N times L.
+### 2.1 Authorize and capture (v0.2)
+
+v0.1 treats a payment as one event. A shop makes it three: authorize, ship, capture. The customer can
+revoke between any two of them, and v0.1 has nothing to say about an order that was authorized with
+live authority and has not shipped yet.
+
+**What exists.** Visa dates a shipped purchase on or after the day it ships (Core Rules 7.6.1.1), and
+an unused approval has to be reversed. "Mandate Lifecycle Extensions" (Kirby, August 2026) re-checks a
+mandate at capture. I found no numbers on what each choice of moment costs, or who pays for it.
+
+**Claim to test.** The moment that matters is shipping, not capture. Before shipping, stopping an order
+costs nobody anything. After shipping, a refused capture only moves the loss to the merchant.
+
+**The rule.** One new call, `confirm`, that a merchant makes before goods leave. It runs the same
+freshness rule as an authorization. A confirmed amount can always be captured. An unconfirmed one never.
+
+**The bar, written before any numbers.** With a USD 250 lease, against checking only at authorization:
+
+1. Money that ships after a revocation must fall by at least half.
+2. No merchant ships and goes unpaid because of the rule.
+3. If open orders turn out to be less than a tenth of the money paid after revocations, the problem is
+   too small to deserve a new call, and the repo says so.
+
+**Result, v0.2.** All three parts pass in the base world: USD 668,952 falls to USD 55,033, no merchant goes
+unpaid, and open orders were 90 percent of the problem. The first part is too kind, though. It counts
+honest open orders as harm, and a customer who only ended a contract may still want them. Without those,
+the cut is 92 percent in the base world and under half in three of the five worlds: 36 percent when the
+thief buys only instant goods, 48 with no stolen keys, 49 when nine in ten orders are delivered at once.
+
+| # | Slice | Files | Done when |
+|---|---|---|---|
+| 1 | Holds: authorize, confirm, capture, void, split shipments, expiry | `authority/gate.py` | Every misuse has a named refusal |
+| 2 | The lease covers shipping too, each payment counted once | `authority/gate.py` | Random orders never ship more than the lease after a revocation, per gate |
+| 3 | Shipping and capture times in the synthetic world | `authority/world.py` | v0.1 results do not move by a byte |
+| 4 | Same orders, three moments to ask | `authority/orders.py` | Every order is accounted for once |
+| 5 | Results, demo, README | `authority/report.py`, `authority/cli.py` | CI re-derives everything |
+
+### 2.2 onwards
+
+2. A reason on a revocation: "no new orders" or "stop everything". Without it, asking before shipping
+   stops USD 169,845 of honest orders in the base world.
+3. Shared lease across gateways. Today the bound is L per gateway, so N gateways means N times L.
    Compare a split lease with a central counter.
-3. Hold a large payment until the next published list instead of declining it. With a list every 60
+4. Hold a large payment until the next published list instead of declining it. With a list every 60
    seconds, a USD 250 lease alone declined 23.7 percent of good value.
-4. Plug the gate into `agentic-commerce-protocol-poc` at checkout completion.
-5. Read an existing token format (draft-asor JWT chains) so the gate works on tokens it did not mint.
+5. Plug the gate into `agentic-commerce-protocol-poc` at checkout completion, and `confirm` before its
+   order ships.
+6. Read an existing token format (draft-asor JWT chains) so the gate works on tokens it did not mint.
 
 Exit: the acp-poc demo refuses a revoked agent with a named reason, end to end.
 

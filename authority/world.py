@@ -32,6 +32,11 @@ class World:
     outages_per_week: float = 1.0  # per status issuer
     outage_seconds: float = 2_700.0
     thief_blocks_status: bool = False  # the revoking issuer is unreachable for the whole drain
+    instant_share: float = 0.4  # orders delivered in the second they are authorized
+    ship_hours: float = 24.0  # median wait before the other orders ship, at most nine days
+    capture_hours: float = 6.0  # median wait between shipping and capture
+    fulfilment_spread: float = 0.8  # log-normal sigma of both waits
+    thief_instant: bool = False  # the thief buys only what is delivered at once
 
 
 @dataclass(frozen=True)
@@ -39,6 +44,8 @@ class Attempt:
     at: int
     gateway: int
     amount: int
+    ship_at: int
+    capture_at: int
     kind: str  # good, stale, or early: a thief paying before the revocation
     links: tuple[tuple[Grant, str], ...] = field(repr=False)
 
@@ -69,6 +76,11 @@ def build(seed: int, config: World = World()) -> Built:
         world.outages[issuer] = [
             (start, start + 1 + int(rng.expovariate(1 / config.outage_seconds)))
             for start in _arrivals(rng, config.outages_per_week / WEEK, 0, WEEK)
+        ]
+        rng = _stream(seed, issuer, "outages after the week")  # orders still ship then
+        world.outages[issuer] += [
+            (start, start + 1 + int(rng.expovariate(1 / config.outage_seconds)))
+            for start in _arrivals(rng, config.outages_per_week / WEEK, WEEK, 4 * WEEK)
         ]
     if config.thief_blocks_status:
         for cut, issuer in world.drains:
@@ -120,15 +132,22 @@ def _customer_week(seed: int, config: World, world: Built, name: str, keys: list
 
     gateway = _stream(seed, name, "gateway")
 
-    def attempt(at: int, amount: int, used: tuple[tuple[Grant, str], ...], kind: str) -> None:
+    def attempt(
+        at: int, amount: int, used: tuple[tuple[Grant, str], ...], kind: str, waits: random.Random, instant: float
+    ) -> None:
         stale = any(world.revoked_at.get(digest, WEEK) <= at for _, digest in used)
-        world.attempts.append(Attempt(at, gateway.randrange(config.gateways), amount, "stale" if stale else kind, used))
+        now, ship, capture = waits.random(), waits.gauss(0, config.fulfilment_spread), waits.gauss(0, config.fulfilment_spread)
+        ship_at = at if now < instant else at + min(int(3_600 * config.ship_hours * math.exp(ship)), 9 * 86_400)
+        capture_at = ship_at + int(3_600 * config.capture_hours * math.exp(capture))
+        lane = gateway.randrange(config.gateways)
+        world.attempts.append(Attempt(at, lane, amount, ship_at, capture_at, "stale" if stale else kind, used))
 
-    rng, sizes = _stream(seed, name, "arrivals"), _stream(seed, name, "sizes")
+    rng, sizes, waits = (_stream(seed, name, what) for what in ("arrivals", "sizes", "fulfilment"))
     for at in _arrivals(rng, pace, 0, WEEK):
         amount = int(config.median_amount * math.exp(sizes.gauss(0, config.amount_spread)))
-        attempt(at, max(1_00, min(amount, limits.per_payment)), links, "good")
+        attempt(at, max(1_00, min(amount, limits.per_payment)), links, "good", waits, config.instant_share)
     for cut, used in drains:
         rng, top = _stream(seed, name, f"drain/{len(used)}"), used[-1][0].limits.per_payment
+        waits, instant = _stream(seed, name, f"fulfilment/{len(used)}"), 1.0 if config.thief_instant else config.instant_share
         for at in _arrivals(rng, 1 / config.drain_every, cut - config.drain_before, min(cut + config.drain_after, WEEK)):
-            attempt(at, int(rng.uniform(0.5, 1) * top), used, "early")
+            attempt(at, int(rng.uniform(0.5, 1) * top), used, "early", waits, instant)

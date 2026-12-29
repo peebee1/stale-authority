@@ -129,8 +129,8 @@ def signatures_only(status):
 VERIFIERS: dict[str, Callable] = {
     "signatures_only": signatures_only,
     "offline_chain": lambda status: lambda request, now: verify(request, ROOTS, now),
-    "gate_last_link": lambda status: Gate(ROOTS, status, Freshness(max_age=0, leaf_only=True)).pay,
-    "gate": lambda status: Gate(ROOTS, status, Freshness(max_spend=50_00)).pay,
+    "gate_last_link": lambda status: Gate(ROOTS, status, Freshness(max_age=0, leaf_only=True)).authorize,
+    "gate": lambda status: Gate(ROOTS, status, Freshness(max_spend=50_00)).authorize,
 }
 
 

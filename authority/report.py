@@ -9,6 +9,7 @@ from pathlib import Path
 from authority.attacks import VERIFIERS, run_attacks
 from authority.bench import Score, match_checks, score, score_all
 from authority.gate import Freshness
+from authority.orders import MOMENTS, Orders, score_orders_all
 from authority.world import World, build
 
 SEEDS = range(1, 11)
@@ -41,6 +42,14 @@ VARIANTS = {
     "payments nearly equal in size": {"amount_spread": 0.3},
     "10 gateways": {"gateways": 10},
 }
+ORDER_RULES = ("$250 lease", "always ask, refuse in outages")
+ORDER_WORLDS = {
+    "base": {},
+    "thief buys only instant goods": {"thief_instant": True},
+    "no stolen keys": {"hostile_share": 0.0},
+    "orders ship in 3 days": {"ship_hours": 72.0},
+    "9 in 10 delivered at once": {"instant_share": 0.9},
+}
 
 
 def row(s: Score) -> dict:
@@ -67,12 +76,21 @@ def matched(job: tuple[dict, int]) -> dict:
     return out
 
 
+def order_row(job: tuple[dict, str, str]) -> dict:
+    change, rule, moment = job
+    o: Orders = score_orders_all([build(seed, World(**change)) for seed in SEEDS], POLICIES[rule], moment)
+    return {"rule": rule, "moment": moment, "checks_per_100": round(100 * o.checks / o.honest_orders, 1), **asdict(o)}
+
+
 def run_bench() -> dict:
     worlds = [build(seed) for seed in SEEDS]
     blocked = [build(seed, World(thief_blocks_status=True)) for seed in SEEDS]
     jobs = [({}, lease) for lease in LEASES] + [(change, 250_00) for change in VARIANTS.values()]
     with ProcessPoolExecutor() as pool:
-        matches = list(pool.map(matched, jobs))
+        matches = pool.map(matched, jobs)
+        orders = pool.map(order_row, [({}, rule, moment) for rule in ORDER_RULES for moment in MOMENTS])
+        elsewhere = pool.map(order_row, [(w, "$250 lease", m) for w in ORDER_WORLDS.values() for m in MOMENTS[:2]])
+        matches, orders, elsewhere = list(matches), list(orders), list(elsewhere)
     attempts = [a for w in worlds for a in w.attempts]
     good = sorted(a.amount for a in attempts if a.kind == "good")
     return {
@@ -95,6 +113,8 @@ def run_bench() -> dict:
             for every in (1, 60, 300)
         },
         "variants": dict(zip(VARIANTS, matches[len(LEASES) :])),
+        "orders": orders,
+        "order_worlds": dict(zip(ORDER_WORLDS, zip(elsewhere[::2], elsewhere[1::2]))),
         "curves": {name: [row(score_all(worlds, rule)) for rule in rules] for name, rules in CURVES.items()},
     }
 
@@ -130,6 +150,25 @@ def matched_table(label: str, rows: dict[str, dict]) -> str:
     )  # fmt: skip
 
 
+def orders_table(rows: list[dict]) -> str:
+    return table(
+        ["Rule", "Merchant asks", "Checks per 100 good orders", "Paid, ordered after USD", "Paid, ordered before and shipped after USD",
+         "Worst revocation USD", "Shipped and unpaid USD", "Thief's orders stopped USD", "Honest orders stopped USD"],
+        [[r["rule"], r["moment"], r["checks_per_100"], *(usd(r[k]) for k in ("paid_new", "paid_open", "worst_revocation",
+          "unpaid", "stopped_thief", "stopped_honest"))] for r in rows],
+    )  # fmt: skip
+
+
+def order_worlds_table(rows: dict[str, tuple[dict, dict]]) -> str:
+    def harm(r: dict) -> int:
+        return r["paid_new"] + r["paid_open_thief"]
+
+    return table(
+        ["World", "Asked at authorization USD", "Asked before shipping USD", "Reduction %", "Honest orders stopped USD"],
+        [[n, usd(harm(a)), usd(harm(b)), round(100 - 100 * harm(b) / harm(a)), usd(b["stopped_honest"])] for n, (a, b) in rows.items()],
+    )  # fmt: skip
+
+
 def markdown(bench: dict, attacks: dict) -> str:
     book = bench["book"]
     verdict = {True: "**paid**", False: "refused"}
@@ -147,6 +186,10 @@ def markdown(bench: dict, attacks: dict) -> str:
         "## Status published on a schedule\n",
         *(f"Every {every} s\n\n{policy_table(rows)}" for every, rows in bench["published_every"].items()),
         "## Other worlds, $250 lease\n", matched_table("World", bench["variants"]),
+        "## Authorize, ship, capture\n", orders_table(bench["orders"]),
+        "## Authorize, ship, capture in other worlds, $250 lease\n",
+        "Money paid for orders placed after the revocation, or placed by a thief before it.\n",
+        order_worlds_table(bench["order_worlds"]),
         "## Attacks\n",
         table(["Attack", *VERIFIERS], [[name, *(verdict[paid] for paid in row.values())] for name, row in attacks.items()]),
     ])  # fmt: skip

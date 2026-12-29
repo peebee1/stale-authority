@@ -74,6 +74,29 @@ Every 300 s
 | payments nearly equal in size | 19.4 | 72,187 | 38.7 h | 508,054 | 7.0 | 5 | 98,761 | 1.4 | 10 and 9 |
 | 10 gateways | 26.9 | 174,472 | 95.8 h | 1,239,237 | 7.1 | 3 | 277,286 | 1.6 | 10 and 10 |
 
+## Authorize, ship, capture
+
+| Rule | Merchant asks | Checks per 100 good orders | Paid, ordered after USD | Paid, ordered before and shipped after USD | Worst revocation USD | Shipped and unpaid USD | Thief's orders stopped USD | Honest orders stopped USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $250 lease | at authorization | 30.2 | 65,613 | 603,339 | 22,218 | 0 | 0 | 0 |
+| $250 lease | before shipping | 46.9 | 32,821 | 22,212 | 620 | 0 | 411,604 | 169,845 |
+| $250 lease | at capture | 57.3 | 18,218 | 11,120 | 607 | 979,438 | 0 | 0 |
+| always ask, refuse in outages | at authorization | 205.5 | 0 | 602,260 | 22,100 | 0 | 0 | 0 |
+| always ask, refuse in outages | before shipping | 326.2 | 0 | 0 | 0 | 0 | 415,773 | 186,838 |
+| always ask, refuse in outages | at capture | 407.0 | 0 | 0 | 0 | 976,154 | 0 | 0 |
+
+## Authorize, ship, capture in other worlds, $250 lease
+
+Money paid for orders placed after the revocation, or placed by a thief before it.
+
+| World | Asked at authorization USD | Asked before shipping USD | Reduction % | Honest orders stopped USD |
+| --- | --- | --- | --- | --- |
+| base | 480,757 | 36,669 | 92 | 169,845 |
+| thief buys only instant goods | 65,613 | 42,010 | 36 | 169,403 |
+| no stolen keys | 65,954 | 34,392 | 48 | 165,215 |
+| orders ship in 3 days | 480,757 | 32,224 | 93 | 345,677 |
+| 9 in 10 delivered at once | 120,095 | 61,828 | 49 | 26,641 |
+
 ## Attacks
 
 | Attack | signatures_only | offline_chain | gate_last_link | gate |

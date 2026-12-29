@@ -1,4 +1,4 @@
-"""stale-authority demo | attacks | bench | show"""
+"""stale-authority demo | orders | attacks | bench | show"""
 
 import argparse
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 from authority.attacks import VERIFIERS, run_attacks
 from authority.gate import Freshness, Gate
 from authority.grants import Key, Limits, Refused, delegate, issue, sign_payment
+from authority.orders import MOMENTS
 from authority.report import POLICIES, write_results
 from authority.status import SignedStatus
 
@@ -37,7 +38,7 @@ def demo() -> dict[str, int]:
         request, cells = sign_payment(grants, fixbot, f"p{number}", "cloud", amount, at), []
         for name, gate in gates.items():
             try:
-                gate.pay(request, at)
+                gate.authorize(request, at)
                 cells.append("paid" if at < THREE_AM else "PAID, already revoked")
                 stale[name] += amount if at >= THREE_AM else 0
             except Refused as refused:
@@ -45,6 +46,43 @@ def demo() -> dict[str, int]:
         print(f"{clock(at):10}{amount / 100:>8.2f}   " + "".join(f"{cell:26}" for cell in cells))
     print(f"\n{'after 03:00':18}   " + "".join(f"USD {amount / 100:<22,.2f}" for amount in stale.values()))
     return stale
+
+
+def orders() -> dict[str, dict[str, int]]:
+    """One stolen order, three merchants who ask at different moments. Returns who is out of pocket."""
+    acme, opsbot = Key.from_seed("acme"), Key.from_seed("opsbot")
+    limits = Limits(("cloud",), per_payment=500_00, budget=20_000_00, starts=0, expires=86_400, depth=1)
+    root = issue(acme, "acme", opsbot.public, limits, "acme to opsbot")
+    status = SignedStatus([acme])
+    status.revoke(root.digest(), acme.public, THREE_AM)
+    ordered, ships, captures, amount = THREE_AM - 600, 9 * 3_600, 18 * 3_600, 450_00
+    request = sign_payment((root,), opsbot, "laptop", "cloud", amount, ordered)
+    story, losses = {}, {}
+    for moment in MOMENTS:
+        gate = Gate({"acme": acme.public}, status, POLICIES["$250 lease"])
+        hold, asks = gate.authorize(request, ordered), dict(zip(MOMENTS, (ordered, ships, captures)))[moment]
+        try:
+            gate.confirm(hold, amount, asks)
+            gate.capture(hold, amount)
+            story[moment], losses[moment] = ("ships", "paid"), {"customer": amount, "merchant": 0}
+        except Refused as refused:
+            gone = asks > ships
+            story[moment] = (
+                "ships" if gone else f"stopped: {refused.code}",
+                f"refused: {refused.code}" if gone else "nothing to pay",
+            )
+            losses[moment] = {"customer": 0, "merchant": amount * gone}
+
+    print("A thief holding opsbot's key orders a laptop. Ten minutes later acme revokes opsbot.")
+    print("Three merchants, same gate. Each asks about the authority at a different moment.\n")
+    print(f"{'time':10}{'':16}" + "".join(f"{'asks ' + moment:24}" for moment in MOMENTS))
+    print(f"{clock(ordered):10}{'order, 450.00':16}" + f"{'authorized':24}" * 3)
+    print(f"{clock(THREE_AM):10}{'acme revokes':16}")
+    for at, label, step in ((ships, "shipping", 0), (captures, "capture", 1)):
+        print(f"{clock(at):10}{label:16}" + "".join(f"{story[moment][step]:24}" for moment in MOMENTS))
+    for who in ("customer", "merchant"):
+        print(f"{'':10}{who + ' loses':16}" + "".join(f"USD {losses[moment][who] / 100:<20,.2f}" for moment in MOMENTS))
+    return losses
 
 
 def attacks() -> None:
@@ -55,10 +93,12 @@ def attacks() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="stale-authority")
-    parser.add_argument("command", choices=("demo", "attacks", "bench", "show"))
+    parser.add_argument("command", choices=("demo", "orders", "attacks", "bench", "show"))
     command = parser.parse_args(argv).command
     if command == "demo":
         demo()
+    elif command == "orders":
+        orders()
     elif command == "attacks":
         attacks()
     else:
