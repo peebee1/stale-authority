@@ -50,3 +50,12 @@ def test_snapshot_from_another_issuer_counts_as_no_answer():
 def test_unknown_issuer_counts_as_no_answer():
     with pytest.raises(StatusUnavailable):
         SignedStatus([]).fetch(ISSUER.public, 5)
+
+
+def test_a_list_dated_in_the_future_counts_as_no_answer():
+    status = SignedStatus([ISSUER])
+    future = replace(status.fetch(ISSUER.public, 5), issued_at=10**9)
+    future = replace(future, signature=ISSUER.sign(future.body()))
+    status.tamper = lambda snapshot: future
+    with pytest.raises(StatusUnavailable):
+        status.fetch(ISSUER.public, 5)

@@ -71,13 +71,15 @@ def score_all(worlds: list[Built], freshness: Freshness, publish_every: int = 1)
 
 
 def match_checks(worlds: list[Built], name: str, checks: int) -> tuple[int, Score]:
-    """The loosest setting of a rival rule that still makes at least `checks` status requests.
-    Rounding this way gives the rival the advantage."""
-    keeps, drops = 0, 2 * WEEK
-    while drops - keeps > 1:
+    """The loosest setting of a rival rule, to within two percent, that still makes at least `checks`
+    status requests. Rounding this way gives the rival the advantage."""
+    keeps, drops = 0, 2 * WEEK if name == "max_age" else 1_024
+    best = score_all(worlds, Freshness(**{name: keeps}))
+    while drops - keeps > max(1, keeps // 50):
         middle = (keeps + drops) // 2
-        if score_all(worlds, Freshness(**{name: middle})).checks >= checks:
-            keeps = middle
+        result = score_all(worlds, Freshness(**{name: middle}))
+        if result.checks >= checks:
+            keeps, best = middle, result
         else:
             drops = middle
-    return keeps, score_all(worlds, Freshness(**{name: keeps}))
+    return keeps, best

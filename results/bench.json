@@ -1,0 +1,749 @@
+{
+ "book": {
+  "config": {
+   "customers": 300,
+   "providers": 12,
+   "specialists": 30,
+   "gateways": 3,
+   "payments_per_day": 4.0,
+   "pace_spread": 1.2,
+   "median_amount": 4000,
+   "amount_spread": 1.3,
+   "revoked_share": 0.08,
+   "hostile_share": 0.25,
+   "drain_every": 20.0,
+   "drain_before": 600,
+   "drain_after": 3600,
+   "outages_per_week": 1.0,
+   "outage_seconds": 2700.0,
+   "thief_blocks_status": false
+  },
+  "seeds": 10,
+  "good_payments": 157705,
+  "good_value": 1126989975,
+  "good_median": 3991,
+  "stale_attempts": 36378,
+  "stale_attempted_value": 1448717443,
+  "revocations": 474,
+  "stolen_keys": 110
+ },
+ "policies": {
+  "never ask": {
+   "checks_per_100": 0.0,
+   "stale": 178971706,
+   "worst_revocation": 26587339,
+   "worst_at_one_gateway": 9817093,
+   "good_declined": 0,
+   "good_declined_pct": 0.0,
+   "longest_stale_hours": 156.9
+  },
+  "5 min lifetime, last link only": {
+   "checks_per_100": 91.1,
+   "stale": 73466296,
+   "worst_revocation": 14158555,
+   "worst_at_one_gateway": 5054926,
+   "good_declined": 4622927,
+   "good_declined_pct": 0.41,
+   "longest_stale_hours": 156.9
+  },
+  "5 min lifetime": {
+   "checks_per_100": 187.9,
+   "stale": 5157523,
+   "worst_revocation": 736850,
+   "worst_at_one_gateway": 344660,
+   "good_declined": 9538973,
+   "good_declined_pct": 0.85,
+   "longest_stale_hours": 0.1
+  },
+  "1 hour lifetime": {
+   "checks_per_100": 119.5,
+   "stale": 56529694,
+   "worst_revocation": 8760191,
+   "worst_at_one_gateway": 4462815,
+   "good_declined": 7885611,
+   "good_declined_pct": 0.7,
+   "longest_stale_hours": 1.0
+  },
+  "24 hour lifetime": {
+   "checks_per_100": 26.3,
+   "stale": 86632982,
+   "worst_revocation": 13540753,
+   "worst_at_one_gateway": 5834676,
+   "good_declined": 1122288,
+   "good_declined_pct": 0.1,
+   "longest_stale_hours": 22.9
+  },
+  "every 3rd payment": {
+   "checks_per_100": 34.3,
+   "stale": 10797747,
+   "worst_revocation": 450411,
+   "worst_at_one_gateway": 280788,
+   "good_declined": 2299957,
+   "good_declined_pct": 0.2,
+   "longest_stale_hours": 134.4
+  },
+  "$100 lease": {
+   "checks_per_100": 63.8,
+   "stale": 1906570,
+   "worst_revocation": 27926,
+   "worst_at_one_gateway": 10000,
+   "good_declined": 6621147,
+   "good_declined_pct": 0.59,
+   "longest_stale_hours": 135.9
+  },
+  "$250 lease": {
+   "checks_per_100": 30.2,
+   "stale": 6561323,
+   "worst_revocation": 64903,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 4253449,
+   "good_declined_pct": 0.38,
+   "longest_stale_hours": 138.4
+  },
+  "$250 lease, 24 hour lifetime": {
+   "checks_per_100": 43.3,
+   "stale": 3821710,
+   "worst_revocation": 63620,
+   "worst_at_one_gateway": 24434,
+   "good_declined": 4534728,
+   "good_declined_pct": 0.4,
+   "longest_stale_hours": 23.7
+  },
+  "always ask, refuse in outages": {
+   "checks_per_100": 205.5,
+   "stale": 0,
+   "worst_revocation": 0,
+   "worst_at_one_gateway": 0,
+   "good_declined": 9563053,
+   "good_declined_pct": 0.85,
+   "longest_stale_hours": 0.0
+  },
+  "always ask, pay in outages": {
+   "checks_per_100": 206.0,
+   "stale": 24681,
+   "worst_revocation": 20913,
+   "worst_at_one_gateway": 20913,
+   "good_declined": 0,
+   "good_declined_pct": 0.0,
+   "longest_stale_hours": 9.4
+  },
+  "always ask, $250 lease in outages": {
+   "checks_per_100": 206.0,
+   "stale": 24681,
+   "worst_revocation": 20913,
+   "worst_at_one_gateway": 20913,
+   "good_declined": 2698386,
+   "good_declined_pct": 0.24,
+   "longest_stale_hours": 9.4
+  }
+ },
+ "matched": [
+  {
+   "lease": 10000,
+   "checks_per_100": 63.8,
+   "stale": 1906570,
+   "worst_revocation": 27926,
+   "worst_at_one_gateway": 10000,
+   "good_declined": 6621147,
+   "good_declined_pct": 0.59,
+   "longest_stale_hours": 135.9,
+   "max_age": {
+    "setting": 18013,
+    "checks_per_100": 63.8,
+    "stale": 76597540,
+    "worst_revocation": 13553227,
+    "worst_at_one_gateway": 5835235,
+    "good_declined": 4424049,
+    "good_declined_pct": 0.39,
+    "longest_stale_hours": 4.7,
+    "times_worse": 40.2,
+    "lease_wins": 10
+   },
+   "max_count": {
+    "setting": 1,
+    "checks_per_100": 77.4,
+    "stale": 4225064,
+    "worst_revocation": 251668,
+    "worst_at_one_gateway": 250000,
+    "good_declined": 4573784,
+    "good_declined_pct": 0.41,
+    "longest_stale_hours": 121.2,
+    "times_worse": 2.2,
+    "lease_wins": 10
+   }
+  },
+  {
+   "lease": 25000,
+   "checks_per_100": 30.2,
+   "stale": 6561323,
+   "worst_revocation": 64903,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 4253449,
+   "good_declined_pct": 0.38,
+   "longest_stale_hours": 138.4,
+   "max_age": {
+    "setting": 69693,
+    "checks_per_100": 30.2,
+    "stale": 85236062,
+    "worst_revocation": 14816378,
+    "worst_at_one_gateway": 6318602,
+    "good_declined": 1430926,
+    "good_declined_pct": 0.13,
+    "longest_stale_hours": 19.1,
+    "times_worse": 13.0,
+    "lease_wins": 10
+   },
+   "max_count": {
+    "setting": 3,
+    "checks_per_100": 34.3,
+    "stale": 10797747,
+    "worst_revocation": 450411,
+    "worst_at_one_gateway": 280788,
+    "good_declined": 2299957,
+    "good_declined_pct": 0.2,
+    "longest_stale_hours": 134.4,
+    "times_worse": 1.6,
+    "lease_wins": 10
+   }
+  },
+  {
+   "lease": 100000,
+   "checks_per_100": 7.0,
+   "stale": 26402117,
+   "worst_revocation": 261398,
+   "worst_at_one_gateway": 99999,
+   "good_declined": 964939,
+   "good_declined_pct": 0.09,
+   "longest_stale_hours": 153.6,
+   "max_age": {
+    "setting": 585900,
+    "checks_per_100": 7.2,
+    "stale": 172680170,
+    "worst_revocation": 25895053,
+    "worst_at_one_gateway": 9696792,
+    "good_declined": 347914,
+    "good_declined_pct": 0.03,
+    "longest_stale_hours": 156.9,
+    "times_worse": 6.5,
+    "lease_wins": 10
+   },
+   "max_count": {
+    "setting": 13,
+    "checks_per_100": 7.6,
+    "stale": 34260813,
+    "worst_revocation": 1098171,
+    "worst_at_one_gateway": 624849,
+    "good_declined": 437882,
+    "good_declined_pct": 0.04,
+    "longest_stale_hours": 156.9,
+    "times_worse": 1.3,
+    "lease_wins": 10
+   }
+  }
+ ],
+ "blocked": {
+  "5 min lifetime": {
+   "checks_per_100": 187.9,
+   "stale": 4740,
+   "worst_revocation": 4740,
+   "worst_at_one_gateway": 4740,
+   "good_declined": 12390641,
+   "good_declined_pct": 1.1,
+   "longest_stale_hours": 0.0
+  },
+  "$250 lease": {
+   "checks_per_100": 30.2,
+   "stale": 5791989,
+   "worst_revocation": 64903,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 5430452,
+   "good_declined_pct": 0.48,
+   "longest_stale_hours": 138.4
+  },
+  "always ask, refuse in outages": {
+   "checks_per_100": 205.4,
+   "stale": 0,
+   "worst_revocation": 0,
+   "worst_at_one_gateway": 0,
+   "good_declined": 12414721,
+   "good_declined_pct": 1.1,
+   "longest_stale_hours": 0.0
+  },
+  "always ask, pay in outages": {
+   "checks_per_100": 206.0,
+   "stale": 75552641,
+   "worst_revocation": 13194256,
+   "worst_at_one_gateway": 5720452,
+   "good_declined": 0,
+   "good_declined_pct": 0.0,
+   "longest_stale_hours": 9.4
+  },
+  "always ask, $250 lease in outages": {
+   "checks_per_100": 206.0,
+   "stale": 277132,
+   "worst_revocation": 36586,
+   "worst_at_one_gateway": 20913,
+   "good_declined": 3581020,
+   "good_declined_pct": 0.32,
+   "longest_stale_hours": 9.4
+  }
+ },
+ "published_every": {
+  "1": {
+   "5 min lifetime": {
+    "checks_per_100": 187.9,
+    "stale": 5157523,
+    "worst_revocation": 736850,
+    "worst_at_one_gateway": 344660,
+    "good_declined": 9538973,
+    "good_declined_pct": 0.85,
+    "longest_stale_hours": 0.1
+   },
+   "$250 lease": {
+    "checks_per_100": 30.2,
+    "stale": 6561323,
+    "worst_revocation": 64903,
+    "worst_at_one_gateway": 25000,
+    "good_declined": 4253449,
+    "good_declined_pct": 0.38,
+    "longest_stale_hours": 138.4
+   }
+  },
+  "60": {
+   "5 min lifetime": {
+    "checks_per_100": 189.4,
+    "stale": 5275841,
+    "worst_revocation": 721184,
+    "worst_at_one_gateway": 565888,
+    "good_declined": 9540896,
+    "good_declined_pct": 0.85,
+    "longest_stale_hours": 0.1
+   },
+   "$250 lease": {
+    "checks_per_100": 36.9,
+    "stale": 5053577,
+    "worst_revocation": 68318,
+    "worst_at_one_gateway": 25000,
+    "good_declined": 267042327,
+    "good_declined_pct": 23.7,
+    "longest_stale_hours": 138.4
+   }
+  },
+  "300": {
+   "5 min lifetime": {
+    "checks_per_100": 195.7,
+    "stale": 6837191,
+    "worst_revocation": 1081275,
+    "worst_at_one_gateway": 471020,
+    "good_declined": 9562560,
+    "good_declined_pct": 0.85,
+    "longest_stale_hours": 0.1
+   },
+   "$250 lease": {
+    "checks_per_100": 37.1,
+    "stale": 4836932,
+    "worst_revocation": 68318,
+    "worst_at_one_gateway": 25000,
+    "good_declined": 272053281,
+    "good_declined_pct": 24.14,
+    "longest_stale_hours": 138.4
+   }
+  }
+ },
+ "variants": {
+  "no stolen keys": {
+   "lease": 25000,
+   "checks_per_100": 30.2,
+   "stale": 6595405,
+   "worst_revocation": 64903,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 4240245,
+   "good_declined_pct": 0.38,
+   "longest_stale_hours": 138.4,
+   "max_age": {
+    "setting": 69693,
+    "checks_per_100": 30.2,
+    "stale": 10754679,
+    "worst_revocation": 1658708,
+    "worst_at_one_gateway": 665297,
+    "good_declined": 1430926,
+    "good_declined_pct": 0.13,
+    "longest_stale_hours": 18.7,
+    "times_worse": 1.6,
+    "lease_wins": 8
+   },
+   "max_count": {
+    "setting": 3,
+    "checks_per_100": 34.3,
+    "stale": 8213649,
+    "worst_revocation": 312142,
+    "worst_at_one_gateway": 280788,
+    "good_declined": 2289540,
+    "good_declined_pct": 0.2,
+    "longest_stale_hours": 136.4,
+    "times_worse": 1.2,
+    "lease_wins": 7
+   }
+  },
+  "thief pays every 5 s": {
+   "lease": 25000,
+   "checks_per_100": 30.2,
+   "stale": 6003031,
+   "worst_revocation": 68021,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 4253449,
+   "good_declined_pct": 0.38,
+   "longest_stale_hours": 138.4,
+   "max_age": {
+    "setting": 69693,
+    "checks_per_100": 30.2,
+    "stale": 110729642,
+    "worst_revocation": 45356493,
+    "worst_at_one_gateway": 15885358,
+    "good_declined": 1430926,
+    "good_declined_pct": 0.13,
+    "longest_stale_hours": 19.1,
+    "times_worse": 18.4,
+    "lease_wins": 9
+   },
+   "max_count": {
+    "setting": 3,
+    "checks_per_100": 34.3,
+    "stale": 8698643,
+    "worst_revocation": 493913,
+    "worst_at_one_gateway": 280788,
+    "good_declined": 2299053,
+    "good_declined_pct": 0.2,
+    "longest_stale_hours": 134.4,
+    "times_worse": 1.4,
+    "lease_wins": 8
+   }
+  },
+  "agents 10x faster": {
+   "lease": 25000,
+   "checks_per_100": 39.3,
+   "stale": 1080228,
+   "worst_revocation": 51325,
+   "worst_at_one_gateway": 24721,
+   "good_declined": 4770541,
+   "good_declined_pct": 0.51,
+   "longest_stale_hours": 49.9,
+   "max_age": {
+    "setting": 9892,
+    "checks_per_100": 39.7,
+    "stale": 24350499,
+    "worst_revocation": 2832511,
+    "worst_at_one_gateway": 1259861,
+    "good_declined": 3154095,
+    "good_declined_pct": 0.33,
+    "longest_stale_hours": 2.6,
+    "times_worse": 22.5,
+    "lease_wins": 9
+   },
+   "max_count": {
+    "setting": 3,
+    "checks_per_100": 47.5,
+    "stale": 4145161,
+    "worst_revocation": 2454558,
+    "worst_at_one_gateway": 1259861,
+    "good_declined": 3758144,
+    "good_declined_pct": 0.4,
+    "longest_stale_hours": 74.6,
+    "times_worse": 3.8,
+    "lease_wins": 9
+   }
+  },
+  "payments nearly equal in size": {
+   "lease": 25000,
+   "checks_per_100": 19.4,
+   "stale": 7218694,
+   "worst_revocation": 67410,
+   "worst_at_one_gateway": 24967,
+   "good_declined": 837953,
+   "good_declined_pct": 0.13,
+   "longest_stale_hours": 135.9,
+   "max_age": {
+    "setting": 139387,
+    "checks_per_100": 19.4,
+    "stale": 50805434,
+    "worst_revocation": 14964264,
+    "worst_at_one_gateway": 6314492,
+    "good_declined": 637626,
+    "good_declined_pct": 0.1,
+    "longest_stale_hours": 37.3,
+    "times_worse": 7.0,
+    "lease_wins": 10
+   },
+   "max_count": {
+    "setting": 5,
+    "checks_per_100": 21.4,
+    "stale": 9876064,
+    "worst_revocation": 597254,
+    "worst_at_one_gateway": 361164,
+    "good_declined": 925603,
+    "good_declined_pct": 0.14,
+    "longest_stale_hours": 135.9,
+    "times_worse": 1.4,
+    "lease_wins": 9
+   }
+  },
+  "10 gateways": {
+   "lease": 25000,
+   "checks_per_100": 26.9,
+   "stale": 17447223,
+   "worst_revocation": 190642,
+   "worst_at_one_gateway": 25000,
+   "good_declined": 3784864,
+   "good_declined_pct": 0.34,
+   "longest_stale_hours": 156.9,
+   "max_age": {
+    "setting": 344925,
+    "checks_per_100": 26.9,
+    "stale": 123923720,
+    "worst_revocation": 18931897,
+    "worst_at_one_gateway": 2188365,
+    "good_declined": 1168981,
+    "good_declined_pct": 0.1,
+    "longest_stale_hours": 93.1,
+    "times_worse": 7.1,
+    "lease_wins": 10
+   },
+   "max_count": {
+    "setting": 3,
+    "checks_per_100": 29.7,
+    "stale": 27728625,
+    "worst_revocation": 964805,
+    "worst_at_one_gateway": 255620,
+    "good_declined": 1791339,
+    "good_declined_pct": 0.16,
+    "longest_stale_hours": 156.9,
+    "times_worse": 1.6,
+    "lease_wins": 10
+   }
+  }
+ },
+ "curves": {
+  "Cache lifetime": [
+   {
+    "checks_per_100": 201.4,
+    "stale": 667051,
+    "worst_revocation": 93888,
+    "worst_at_one_gateway": 65036,
+    "good_declined": 9563053,
+    "good_declined_pct": 0.85,
+    "longest_stale_hours": 0.0
+   },
+   {
+    "checks_per_100": 187.9,
+    "stale": 5157523,
+    "worst_revocation": 736850,
+    "worst_at_one_gateway": 344660,
+    "good_declined": 9538973,
+    "good_declined_pct": 0.85,
+    "longest_stale_hours": 0.1
+   },
+   {
+    "checks_per_100": 165.1,
+    "stale": 14897415,
+    "worst_revocation": 1787973,
+    "worst_at_one_gateway": 795854,
+    "good_declined": 9332326,
+    "good_declined_pct": 0.83,
+    "longest_stale_hours": 0.2
+   },
+   {
+    "checks_per_100": 119.5,
+    "stale": 56529694,
+    "worst_revocation": 8760191,
+    "worst_at_one_gateway": 4462815,
+    "good_declined": 7885611,
+    "good_declined_pct": 0.7,
+    "longest_stale_hours": 1.0
+   },
+   {
+    "checks_per_100": 70.8,
+    "stale": 74433960,
+    "worst_revocation": 13367633,
+    "worst_at_one_gateway": 5827888,
+    "good_declined": 4335721,
+    "good_declined_pct": 0.38,
+    "longest_stale_hours": 3.9
+   },
+   {
+    "checks_per_100": 40.2,
+    "stale": 80387820,
+    "worst_revocation": 13880206,
+    "worst_at_one_gateway": 5906274,
+    "good_declined": 2115377,
+    "good_declined_pct": 0.19,
+    "longest_stale_hours": 11.8
+   },
+   {
+    "checks_per_100": 26.3,
+    "stale": 86632982,
+    "worst_revocation": 13540753,
+    "worst_at_one_gateway": 5834676,
+    "good_declined": 1122288,
+    "good_declined_pct": 0.1,
+    "longest_stale_hours": 22.9
+   },
+   {
+    "checks_per_100": 16.9,
+    "stale": 95384162,
+    "worst_revocation": 13527672,
+    "worst_at_one_gateway": 5834676,
+    "good_declined": 737070,
+    "good_declined_pct": 0.07,
+    "longest_stale_hours": 46.8
+   },
+   {
+    "checks_per_100": 10.6,
+    "stale": 125539425,
+    "worst_revocation": 18928467,
+    "worst_at_one_gateway": 7651490,
+    "good_declined": 480627,
+    "good_declined_pct": 0.04,
+    "longest_stale_hours": 92.8
+   }
+  ],
+  "Payment count": [
+   {
+    "checks_per_100": 77.4,
+    "stale": 4225064,
+    "worst_revocation": 251668,
+    "worst_at_one_gateway": 250000,
+    "good_declined": 4573784,
+    "good_declined_pct": 0.41,
+    "longest_stale_hours": 121.2
+   },
+   {
+    "checks_per_100": 47.8,
+    "stale": 7410119,
+    "worst_revocation": 360030,
+    "worst_at_one_gateway": 267105,
+    "good_declined": 3518674,
+    "good_declined_pct": 0.31,
+    "longest_stale_hours": 131.0
+   },
+   {
+    "checks_per_100": 34.3,
+    "stale": 10797747,
+    "worst_revocation": 450411,
+    "worst_at_one_gateway": 280788,
+    "good_declined": 2299957,
+    "good_declined_pct": 0.2,
+    "longest_stale_hours": 134.4
+   },
+   {
+    "checks_per_100": 21.4,
+    "stale": 16620663,
+    "worst_revocation": 601635,
+    "worst_at_one_gateway": 361164,
+    "good_declined": 1813039,
+    "good_declined_pct": 0.16,
+    "longest_stale_hours": 135.9
+   },
+   {
+    "checks_per_100": 10.3,
+    "stale": 30035954,
+    "worst_revocation": 1226570,
+    "worst_at_one_gateway": 714730,
+    "good_declined": 581150,
+    "good_declined_pct": 0.05,
+    "longest_stale_hours": 152.5
+   },
+   {
+    "checks_per_100": 4.4,
+    "stale": 48556495,
+    "worst_revocation": 1732803,
+    "worst_at_one_gateway": 1441860,
+    "good_declined": 325538,
+    "good_declined_pct": 0.03,
+    "longest_stale_hours": 156.9
+   },
+   {
+    "checks_per_100": 1.1,
+    "stale": 92506350,
+    "worst_revocation": 4807476,
+    "worst_at_one_gateway": 2977608,
+    "good_declined": 10864,
+    "good_declined_pct": 0.0,
+    "longest_stale_hours": 156.9
+   }
+  ],
+  "Dollar lease": [
+   {
+    "checks_per_100": 139.0,
+    "stale": 221122,
+    "worst_revocation": 4972,
+    "worst_at_one_gateway": 2500,
+    "good_declined": 9029851,
+    "good_declined_pct": 0.8,
+    "longest_stale_hours": 121.2
+   },
+   {
+    "checks_per_100": 101.2,
+    "stale": 604850,
+    "worst_revocation": 12699,
+    "worst_at_one_gateway": 5000,
+    "good_declined": 8177286,
+    "good_declined_pct": 0.73,
+    "longest_stale_hours": 135.9
+   },
+   {
+    "checks_per_100": 63.8,
+    "stale": 1906570,
+    "worst_revocation": 27926,
+    "worst_at_one_gateway": 10000,
+    "good_declined": 6621147,
+    "good_declined_pct": 0.59,
+    "longest_stale_hours": 135.9
+   },
+   {
+    "checks_per_100": 30.2,
+    "stale": 6561323,
+    "worst_revocation": 64903,
+    "worst_at_one_gateway": 25000,
+    "good_declined": 4253449,
+    "good_declined_pct": 0.38,
+    "longest_stale_hours": 138.4
+   },
+   {
+    "checks_per_100": 15.4,
+    "stale": 14059328,
+    "worst_revocation": 130357,
+    "worst_at_one_gateway": 49859,
+    "good_declined": 2651671,
+    "good_declined_pct": 0.24,
+    "longest_stale_hours": 151.0
+   },
+   {
+    "checks_per_100": 7.0,
+    "stale": 26402117,
+    "worst_revocation": 261398,
+    "worst_at_one_gateway": 99999,
+    "good_declined": 964939,
+    "good_declined_pct": 0.09,
+    "longest_stale_hours": 153.6
+   },
+   {
+    "checks_per_100": 2.0,
+    "stale": 52702597,
+    "worst_revocation": 711065,
+    "worst_at_one_gateway": 250000,
+    "good_declined": 500987,
+    "good_declined_pct": 0.04,
+    "longest_stale_hours": 156.9
+   },
+   {
+    "checks_per_100": 0.6,
+    "stale": 88880837,
+    "worst_revocation": 1442074,
+    "worst_at_one_gateway": 493344,
+    "good_declined": 181061,
+    "good_declined_pct": 0.02,
+    "longest_stale_hours": 156.9
+   }
+  ]
+ }
+}

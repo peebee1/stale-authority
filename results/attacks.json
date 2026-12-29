@@ -1,0 +1,92 @@
+{
+ "control": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": true,
+  "gate": true
+ },
+ "changed_amount": {
+  "signatures_only": false,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "stolen_grant": {
+  "signatures_only": false,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "forged_root": {
+  "signatures_only": false,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "raised_limit": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "added_merchant": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "outlived_parent": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "moved_to_wider_parent": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "swapped_principal": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "too_many_hops": {
+  "signatures_only": true,
+  "offline_chain": false,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "replayed_payment": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "sibling_overspend": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "revoked_agent": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": false,
+  "gate": false
+ },
+ "revoked_parent": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": true,
+  "gate": false
+ },
+ "self_vouching": {
+  "signatures_only": true,
+  "offline_chain": true,
+  "gate_last_link": true,
+  "gate": false
+ }
+}

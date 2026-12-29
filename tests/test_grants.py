@@ -96,3 +96,10 @@ def test_recasing_a_signature_does_not_create_a_new_grant():
     leaf = chain()[-1]
     recased = replace(leaf, signature=leaf.signature.upper())
     assert recased != leaf and recased.digest() == leaf.digest()
+
+
+def test_a_child_cannot_pose_as_a_root_by_hiding_its_parent():
+    narrow = issue(CUSTOMER, "acme", CUSTOMER.public, replace(WIDE, expires=50), "g0")
+    child = delegate(narrow, CUSTOMER, WORKER.public, WIDE, "g1")
+    assert refusal(pay((narrow, child))) == "widened"
+    assert refusal(pay((child,))) == "untrusted_root"

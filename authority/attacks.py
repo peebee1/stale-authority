@@ -3,8 +3,8 @@
 An attack returns the payments to present, in order. It succeeds if the last one is admitted.
 """
 
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable
 
 from authority.gate import Freshness, Gate
 from authority.grants import Key, Limits, Refused, check_payment, delegate, issue, sign_payment, signed_by, verify

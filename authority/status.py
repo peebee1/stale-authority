@@ -4,8 +4,9 @@ The issuer of a grant is the only party that can revoke it, so each issuer signs
 snapshot carries the time it was signed. Its age counts from then, not from when it was fetched.
 """
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from typing import Callable, Iterable, Protocol
+from typing import Protocol
 
 from authority.grants import Key, canonical, signed_by
 
@@ -65,8 +66,6 @@ class SignedStatus(PlainStatus):
             raise StatusUnavailable(issuer)
         plain = super().fetch(issuer, now)
         received = self.tamper(replace(plain, signature=self.keys[issuer].sign(plain.body())))
-        if received.issuer != issuer or received.issued_at > now:
-            raise StatusUnavailable(issuer)
-        if not signed_by(issuer, received.body(), received.signature):
+        if received.issued_at > now or not signed_by(issuer, received.body(), received.signature):
             raise StatusUnavailable(issuer)
         return received

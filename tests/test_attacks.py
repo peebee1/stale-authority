@@ -1,3 +1,5 @@
+import itertools
+
 from authority.attacks import ATTACKS, VERIFIERS, run_attacks
 
 
@@ -20,4 +22,4 @@ def test_every_weaker_verifier_misses_something_the_next_one_catches():
     results = run_attacks()
     missed = {v: {name for name in ATTACKS if results[name][v]} for v in VERIFIERS}
     order = list(VERIFIERS)
-    assert all(missed[strong] < missed[weak] for weak, strong in zip(order, order[1:]))
+    assert all(missed[strong] < missed[weak] for weak, strong in itertools.pairwise(order))

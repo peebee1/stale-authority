@@ -39,7 +39,7 @@ def test_same_payment_twice_is_refused():
 
 
 def test_a_refused_payment_can_be_retried():
-    status, gate = setup(ONLINE, outages={CUSTOMER.public: [(1, 2)]})
+    _status, gate = setup(ONLINE, outages={CUSTOMER.public: [(1, 2)]})
     assert code(gate, 1, pid="same") == "status_unavailable"
     pay(gate, 2, pid="same")
 
@@ -151,3 +151,13 @@ def test_outage_lease_pays_a_little_and_then_stops():
     pay(gate, 2), pay(gate, 3)
     assert code(gate, 4) == "status_unavailable"
     assert code(gate, 100) == "revoked"
+
+
+def test_a_replayed_old_status_does_not_hide_a_siblings_revocation():
+    status, gate = setup(Freshness(max_spend=25_00))
+    old = status.fetch(PROVIDER.public, 0)
+    status.revoke(OTHER.digest(), PROVIDER.public, at=5)
+    pay(gate, 6, 90_00)  # fetches the list that names the sibling
+    status.tamper = lambda snapshot: old if snapshot.issuer == PROVIDER.public else snapshot
+    assert code(gate, 7, 90_00) == "status_too_old"
+    assert code(gate, 8, 1_00, grants=(ROOT, OTHER), key=SIBLING) == "revoked"

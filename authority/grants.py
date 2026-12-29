@@ -6,6 +6,7 @@ cannot see what sibling grants have spent. That is the job of `gate.py`.
 """
 
 import hashlib
+import itertools
 import json
 from dataclasses import asdict, dataclass, replace
 
@@ -126,7 +127,7 @@ def verify(request: Request, roots: dict[str, str], now: int) -> Request:
         raise Refused("bad_signature")
     if not signed_by(grants[-1].holder, request.body(), request.signature):
         raise Refused("bad_signature")
-    for parent, child in zip(grants, grants[1:]):
+    for parent, child in itertools.pairwise(grants):
         if child.parent != parent.digest() or child.signer != parent.holder:
             raise Refused("broken_link", child.id)
         if child.principal != parent.principal:

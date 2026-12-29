@@ -76,4 +76,12 @@ def test_a_matched_rival_gets_at_least_as_many_checks(world):
     for name in ("max_age", "max_count"):
         setting, rival = match_checks([world], name, lease.checks)
         assert rival.checks >= lease.checks
-        assert score(world, Freshness(**{name: setting + 1})).checks < lease.checks
+        looser = math.ceil((setting + 1) * 1.05)
+        assert score(world, Freshness(**{name: looser})).checks < lease.checks
+
+
+@pytest.mark.parametrize("change", [{"drain_every": 5.0}, {"hostile_share": 0.0}, {"gateways": 10}, {"outages_per_week": 0.0}])
+def test_changing_one_rate_leaves_the_rest_of_the_world_alone(world, change):
+    other = build(1, replace(SMALL, **change))
+    mine, theirs = ([(a.at, a.amount, a.links) for a in w.attempts if a.kind == "good"] for w in (world, other))
+    assert mine == theirs and other.revoked_at == world.revoked_at
